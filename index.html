@@ -106,6 +106,7 @@ dialog#modal{border:0;border-radius:10px;padding:20px;width:min(460px,92vw);box-
 .lockc{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:#FFF6E8;border-color:#EFD6A8}.lockc>div:first-child{flex:1;min-width:240px}.lockc.on{background:var(--ok10);border-color:#cfe6da}
 .lkb{background:#FFF6E8;color:#6b4a10;padding:10px 20px;border-bottom:1px solid #EFD6A8}.d-ok{color:var(--ok)!important;margin:0!important;text-align:center}
 #nt{margin:0 8px 8px;padding:10px 12px;background:#FFF6E8;border:1px solid #E0B25E;border-radius:8px;max-height:46vh;overflow:auto;animation:ntin .3s}@keyframes ntin{from{transform:translateY(12px);opacity:0}}.nth{display:flex;justify-content:space-between;align-items:center}.nth .btn{padding:2px 6px;min-height:28px}#nt .wr{display:block;padding:8px 0}#nt .wr .nw{justify-content:stretch;margin-top:6px;flex-wrap:nowrap}#nt .wr .btn{flex:1;padding:4px 6px}#nt .wr:last-child{border:0}#nav{min-height:120px}
+.b-h.hot{color:var(--c1);font-size:22px;font-weight:700}.btn.pulse{animation:pulse .5s ease-in-out infinite alternate}@keyframes pulse{to{background:#FFD98A;border-color:#B97A12}}
 
 </style>
 </head>
@@ -127,7 +128,7 @@ dialog#modal{border:0;border-radius:10px;padding:20px;width:min(460px,92vw);box-
 <script>
 'use strict';
 /* ========== 共用工具 ========== */
-const VERSION='v0.5.1';
+const VERSION='v0.5.2';
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=(n=10)=>{const a='abcdefghjkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(n));return [...b].map(x=>a[x%a.length]).join('');};
@@ -641,7 +642,9 @@ async function buttonPage(q){
     if(m.t==='link'){$('#ks').className='k-s '+m.s;$('#ks').textContent=m.s==='ok'?'已連線'+(m.m?`（${m.m}，按下後約 3 秒反應）`:''):m.m||'';if(m.s!=='ok')B.disabled=true;}
     if(m.t==='state'){B.disabled=!m.can;$('span',B).textContent=m.can?(m.phase==='rolling'?'停！':'開獎'):m.phase==='rolling'?'開獎中':'等待開放';$('#bt').textContent=m.prize||'';$('#bh').textContent=m.can?'':'主持人開放後，按鈕會亮起';}
   });
-  B.addEventListener('pointerdown',e=>{e.preventDefault();if(B.disabled||Date.now()-cool<700)return;cool=Date.now();navigator.vibrate?.(60);$('span',B).textContent='已送出';link.send({t:'press'});});
+  /* 還沒開放就按：手機顯示原因，主控台也會收到提醒 */
+  let hT;$('.b-main').addEventListener('pointerdown',()=>{if(!B.disabled||Date.now()-cool<700)return;cool=Date.now();const h=$('#bh');h.classList.add('hot');h.textContent=!link.ok?'還沒連上主控台，請稍等':$('span',B).textContent==='等待開放'?'還沒開放，請等主持人開放按鈕':'正在開獎，請稍等';clearTimeout(hT);hT=setTimeout(()=>h.classList.remove('hot'),2500);if(link.ok)link.send({t:'press'});});
+  B.addEventListener('pointerdown',e=>{if(B.disabled)return;e.preventDefault();e.stopPropagation();if(Date.now()-cool<700)return;cool=Date.now();navigator.vibrate?.(60);$('span',B).textContent='已送出';link.send({t:'press'});});
 }
 
 /* ========== 同仁手機頁：登入、我的獎品、活動資訊 ========== */
@@ -682,7 +685,7 @@ async function eventPage(q){
 
 /* ========== 主控台：資料與儲存 ========== */
 const DEF_SET=()=>({rules:structuredClone(DEF_RULES),nameMode:'full',anim:{'小獎':'video','大獎':'roll','加碼獎':'roll'},mode:{'小獎':'batch','大獎':'one','加碼獎':'one'},per:1200,autoStop:3,cont:true,pageSec:8,vsec:0,vol:80,snd:true,bgm:true,
-  keys:['PageDown','PageUp','ArrowRight','ArrowLeft','ArrowDown','ArrowUp','Enter',' ','b','B','.','F5','AudioVolumeUp','AudioVolumeDown'],eventDate:'',keepDays:14,room:uid(12),tk:{checkin:uid(8),button:uid(8),stage:uid(8),redeem:uid(8)},gas:'',gasKey:uid(24),gasSalt:uid(10),relKey:uid(18),online:false,test:false,lock:null,ding:false,msg:'',bkpw:''});
+  keys:['PageDown','PageUp','ArrowRight','ArrowLeft','ArrowDown','ArrowUp','Enter',' ','b','B','.','F5','AudioVolumeUp','AudioVolumeDown'],eventDate:'',keepDays:14,room:uid(12),tk:{checkin:uid(8),button:uid(8),stage:uid(8),redeem:uid(8)},gas:'',gasKey:uid(24),gasSalt:uid(10),relKey:uid(18),online:false,test:false,lock:null,ding:false,autoArm:false,msg:'',bkpw:''});
 let S={people:[],prizes:[],wins:[],log:[],settings:DEF_SET(),users:[]};
 let L={screen:'idle',phase:'none',targets:[],mode:'batch',armed:false,page:0,msg:'',drawId:'',start:0};
 let me=null,theme=null,stageSeen=0,stageFs=false,remoteStage=0,savedAt=0,saveErr='',fileH=null,fileState='off';
@@ -731,7 +734,7 @@ const tag=(t,c)=>`<span class="tag ${c}">${esc(t)}</span>`;
 const sw=(c,on,label,d='')=>`<label class="sw"><input type="checkbox" data-c="${c}" ${d} ${on?'checked':''}><i></i><span>${label}</span></label>`;
 
 const NAV=[['draw','抽獎控制台','monitor-play'],['people','人員與報到','users'],['prizes','獎品設定','gift'],['wins','得獎紀錄','trophy'],['theme','佈景與音效','image'],['links','大螢幕與連線','cast'],['settings','活動設定','settings'],['accounts','帳號管理','user-cog']];
-const VERS=[['v0.5.1','2026-12-30',['誰不在抽獎池、原因與核准通知，只有管理員看得到；同仁手機、報到台、大螢幕和其他帳號都不顯示']],['v0.5.0','2026-12-30',['鎖定抽獎名單：鎖定後報到不會改變抽獎池，遲到者另列清單，由主控台決定是否放行','鎖定後在主控台調整人員或資格，會先確認並留下紀錄','核准通知：鎖定後報到、現場新增的人會跳出通知，可核准或不列入']],['v0.4.0','2026-12-30',['匯出得獎名單改為 5 個工作表：得獎總表、未領取、已領取、領獎與作廢紀錄、獎品統計','領獎與取消領獎都記錄時間和登記者，得獎紀錄頁可看領獎時間']],['v0.3.0','2026-12-30',['得獎名單和獎品一覽有多頁時自動換頁，可調秒數、暫停','開獎時間改由主控台計時，修正有時會等到 25 秒','抽獎時顯示滾動名單、進度條和人數；可選 3 秒或 5 秒快速公布','不同網路也能連：先直連，連不上自動走加密的雲端中繼','彩排後一鍵重置，可先存好預備狀態，重置後也能反悔一次']],['v0.2.0','2026-12-30',['另一台電腦的大螢幕：修正連線太早中斷、先傳畫面再傳圖片，連不上時會說明原因','同仁手機登入：看自己的桌次、報到狀態和獎品，出示 QR Code 兌獎','新增兌獎台：掃 QR Code 確認領取，斷線會先暫存','新增得獎結果即時發布（Google Apps Script，內容加密）']],['v0.1.0','2026-12-30',['首版：抽獎控制台、人員與報到、獎品設定、得獎紀錄、佈景與音效、大螢幕、報到台、手機按鈕、手機活動頁','抽法三種：整批一次公布、逐位陸續揭曉、一位一位按','同名商品合併顯示為「商品 × 數量」','匯入 Excel 時只收白名單欄位，電話、證件號碼、餐飲、人事資料不讀入系統','每次異動立即存檔，可復原；支援離線開啟與自動備份檔']]];
+const VERS=[['v0.5.2','2026-12-30',['按鈕還沒開放就按時，手機會說明原因，主控台會提醒按「開放按鈕」','可設定「送上大螢幕時自動開放按鈕」']],['v0.5.1','2026-12-30',['誰不在抽獎池、原因與核准通知，只有管理員看得到；同仁手機、報到台、大螢幕和其他帳號都不顯示']],['v0.5.0','2026-12-30',['鎖定抽獎名單：鎖定後報到不會改變抽獎池，遲到者另列清單，由主控台決定是否放行','鎖定後在主控台調整人員或資格，會先確認並留下紀錄','核准通知：鎖定後報到、現場新增的人會跳出通知，可核准或不列入']],['v0.4.0','2026-12-30',['匯出得獎名單改為 5 個工作表：得獎總表、未領取、已領取、領獎與作廢紀錄、獎品統計','領獎與取消領獎都記錄時間和登記者，得獎紀錄頁可看領獎時間']],['v0.3.0','2026-12-30',['得獎名單和獎品一覽有多頁時自動換頁，可調秒數、暫停','開獎時間改由主控台計時，修正有時會等到 25 秒','抽獎時顯示滾動名單、進度條和人數；可選 3 秒或 5 秒快速公布','不同網路也能連：先直連，連不上自動走加密的雲端中繼','彩排後一鍵重置，可先存好預備狀態，重置後也能反悔一次']],['v0.2.0','2026-12-30',['另一台電腦的大螢幕：修正連線太早中斷、先傳畫面再傳圖片，連不上時會說明原因','同仁手機登入：看自己的桌次、報到狀態和獎品，出示 QR Code 兌獎','新增兌獎台：掃 QR Code 確認領取，斷線會先暫存','新增得獎結果即時發布（Google Apps Script，內容加密）']],['v0.1.0','2026-12-30',['首版：抽獎控制台、人員與報到、獎品設定、得獎紀錄、佈景與音效、大螢幕、報到台、手機按鈕、手機活動頁','抽法三種：整批一次公布、逐位陸續揭曉、一位一位按','同名商品合併顯示為「商品 × 數量」','匯入 Excel 時只收白名單欄位，電話、證件號碼、餐飲、人事資料不讀入系統','每次異動立即存檔，可復原；支援離線開啟與自動備份檔']]];
 const HELP={draw:'1. 左邊選獎品和抽法。2. 按「送上大螢幕」預告獎品。3. 按「開放按鈕」後，投影筆或手機按鈕才會有反應；你也可以自己按「開始」。4. 得獎者不在場時，在右邊按「作廢並補抽」。',people:'格子點一下就能改。「移出」只是這次不抽，隨時可以恢復；「刪除」會把資料拿掉。',prizes:'格子點一下就能改，數量不能低於已抽出的份數。每項獎品可以另外設定資格條件。',wins:'領獎時勾選已領獎。作廢後名額會自動回到獎品，可以馬上補抽。',theme:'每個圖片欄位都寫了給設計部的規格，也可以下載版位示意圖。上傳後存在這台電腦，重新整理不會不見。',links:'大螢幕建議接在這台電腦上，用延伸螢幕。報到台和手機按鈕掃 QR Code 或開連結就能連上。',settings:'三種獎的預設資格、抽獎節奏，以及活動結束後的資料清理。',accounts:'操作員不能改佈景、設定和帳號；報到員只能處理人員與報到。誰不在抽獎池、核准通知和名單鎖定，只有管理員看得到。'};
 
 function topbar(){
@@ -790,7 +793,7 @@ function pgDrawR(){
    ${first&&pool<tot&&!b?`<div class="warn">抽獎池只有 ${pool} 人，不夠抽 ${tot} 份。請確認報到或資格條件。</div>`:''}
    ${b&&L.dur?`<div class="abar"><i style="animation-duration:${L.dur}ms;animation-delay:-${Date.now()-L.start}ms"></i></div><div class="note" id="eta">${eta()}</div>`:''}
    <div class="acts">${b?`${L.phase==='series'?btn('skip','直接全部顯示',{c:'btn-p big'}):btn('fire','停止並公布',{c:'btn-p big'})}${L.phase==='rolling'?btn('abort','取消這次',{c:'btn-d big'}):''}`:`${btn('fire',L.phase==='reveal'&&tot?'抽下一位':'開始',{c:'btn-p big',i:'play',dis:!tot||!pool})}${btn('arm',L.armed?'按鈕已開放':'開放按鈕',{c:'big '+(L.armed?'armed':''),i:'pointer',dis:!tot||!pool})}`}</div>
-   <div class="note">${L.armed?'現在按投影筆或手機按鈕就會開始。':'開放之後，投影筆和手機按鈕才有作用，避免誤按。名單有多頁時，沒開放按鈕也能用投影筆翻頁。'}</div></div>
+   <div class="note">${L.armed?'現在按投影筆或手機按鈕就會開始。':'開放之後，投影筆和手機按鈕才有作用，避免誤按。名單有多頁時，沒開放按鈕也能用投影筆翻頁。'}</div><div class="optrow">${sw('set',S.settings.autoArm,'送上大螢幕時，自動開放按鈕','data-f="autoArm"')}</div></div>
   ${ws.length?`<div class="card"><div class="bar"><b>剛抽出的得獎者（${ws.filter(w=>w.status==='valid').length}）</b></div><div class="wl">${ws.slice().reverse().map(w=>`<div class="wr ${w.status==='void'?'dim':''}"><div><b>${esc(w.name)}</b> ${esc(w.pid)}<small>${esc(w.prize)}${w.code?'，編號 '+esc(w.code):''}</small></div>${w.status==='void'?tag('已作廢','t-err'):btn('redraw','作廢並補抽',{d:`data-id="${w.wid}"`,dis:b})}</div>`).join('')}</div></div>`:''}`;
 }
 
@@ -819,10 +822,10 @@ let rollT=null,lastPress=0,vidMs=0;
 function readVid(){vidMs=theme.vsec?theme.vsec*1000:0;if(vidMs||!theme.img.video)return;const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{if(isFinite(v.duration))vidMs=Math.round(v.duration*1000);};v.src=theme.img.video;}
 /* 視窗在背景時計時器會變慢，收到大螢幕訊號時順便檢查是否到時間 */
 function overdue(){if(!busy()||!L.dur)return;const late=Date.now()-L.start-L.dur;if(L.phase==='rolling'&&late>0)finish(L.rollId);else if(L.phase==='series'&&late>2600)endSeries();}
-function prep(targets,mode){L.targets=targets;L.mode=mode;L.phase='ready';L.screen='ready';L.armed=false;L.page=0;L.dur=0;save('live');pushStage();}
+function prep(targets,mode){L.targets=targets;L.mode=mode;L.phase='ready';L.screen='ready';L.armed=!!S.settings.autoArm;L.page=0;L.dur=0;save('live');pushStage();}
 function fire(src){
   if(Date.now()-lastPress<600)return;
-  if(src!=='主控台'&&!L.armed)return;
+  if(src!=='主控台'&&!L.armed)return early(src);
   if(L.phase==='rolling'){if(src!=='主控台'&&!rollStoppable())return;if(Date.now()-L.start<700)return;lastPress=Date.now();return finish(L.rollId);}
   if(L.phase==='series'||L.phase==='done')return;
   const T=L.targets.filter(t=>t.n>0&&S.prizes.some(p=>p.id===t.prizeId&&leftOf(S,p)>0));if(!T.length)return;
@@ -845,7 +848,9 @@ async function commit(T,drawId){
 }
 async function finish(id){if(L.phase!=='rolling'||id!==L.rollId)return;clearTimeout(rollT);L.phase='done';await commit(L.targets.filter(t=>t.n>0),id);L.phase='reveal';L.screen='reveal';L.page=0;L.pageAt=Date.now();L.armed=L.armed&&L.mode==='one'&&S.settings.cont&&L.targets.some(t=>t.n>0);UI.sel={};save('live');pushStage();render();}
 function endSeries(){if(L.phase!=='series')return;pubSoon();claimSoon();clearTimeout(rollT);L.phase='reveal';L.screen='reveal';L.page=0;L.pageAt=Date.now();UI.sel={};save('live');pushStage();render();}
-function onKey(key,src){if(!S.settings.keys.includes(key))return false;if(!L.armed){const n=!busy()&&['reveal','board'].includes(L.screen)?pageCount(curView(),theme):1;if(n<2)return false;ACT.pg({n:['PageUp','ArrowLeft','ArrowUp'].includes(key)?-1:1});return true;}fire(src);return true;}
+/* 沒開放就按：提醒操作的人，並讓「開放按鈕」閃一下 */
+let earlyAt=0;function early(src){if(busy()||Date.now()-earlyAt<1500)return;earlyAt=Date.now();const has=L.targets.some(t=>t.n>0);toast(has?`有人按了${src}，但還沒開放。請按「開放按鈕」`:`有人按了${src}，但還沒有準備獎品。請先選獎品並送上大螢幕`,false,5000);const b=$('[data-a=arm]');if(b&&has){b.classList.add('pulse');setTimeout(()=>b.classList.remove('pulse'),4000);}}
+function onKey(key,src,far){if(!S.settings.keys.includes(key))return false;if(!L.armed){if(L.phase==='ready'&&L.screen==='ready'&&(far||key==='PageDown'||key==='PageUp')){early(src);return true;}const n=!busy()&&['reveal','board'].includes(L.screen)?pageCount(curView(),theme):1;if(n<2)return false;ACT.pg({n:['PageUp','ArrowLeft','ArrowUp'].includes(key)?-1:1});return true;}fire(src);return true;}
 async function voidWin(w,redo){
   const r=await ask(redo?'作廢並補抽':'作廢得獎',`<p><b>${esc(w.name)}</b>（${esc(w.pid)}）的「${esc(w.prize)}」會作廢，名額回到獎品。</p><label class="ck"><input type="checkbox" id="barC" checked> 這位同仁之後不再參加抽獎（例如不在場）</label>`,redo?'作廢，準備補抽':'作廢',{danger:true});if(!r)return;
   const bar=$('#barC')?$('#barC').checked:true;w.status='void';w.bar=bar;w.voidAt=Date.now();w.voidBy=me.id;undo.length=0;log('作廢得獎',`${w.pid} ${w.prize}${bar?'，不再參加':''}`);await save('wins');
@@ -1116,7 +1121,7 @@ function onStage(m,remote){
   if(m.t==='alive'){overdue();const was=remote?remoteStage:Date.now()-stageSeen<5000;if(remote)remoteStage=1;else stageSeen=Date.now();if(!was)topbar();return;}
   if(m.t==='ended'&&L.phase==='rolling'&&curAnim()==='video')return finish(m.drawId);
   if(m.t==='videofail'&&L.phase==='rolling'&&m.drawId===L.rollId){toast('開獎動畫無法播放，改為直接公布');clearTimeout(rollT);rollT=setTimeout(()=>finish(L.rollId),1500);return;}
-  if(m.t==='key')onKey(m.key,'投影筆');
+  if(m.t==='key')onKey(m.key,'投影筆',true);
 }
 function netUp(){
   if(peer)netDown();const s=S.settings;if(!s.online||!/^https?:/.test(location.protocol))return;netMsg='連線中';
