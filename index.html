@@ -109,10 +109,10 @@ dialog#modal{border:0;border-radius:10px;padding:20px;width:min(460px,92vw);box-
 .b-h.hot{color:var(--c1);font-size:22px;font-weight:700}.btn.pulse{animation:pulse .5s ease-in-out infinite alternate}@keyframes pulse{to{background:#FFD98A;border-color:#B97A12}}
 .nett{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:var(--danger);color:#fff;border-radius:8px;padding:12px 16px;margin-bottom:12px}.nett>div:nth-child(2){flex:1;min-width:260px}.nett b{display:block;font-size:18px;line-height:1.35}.nett .wf{width:30px;height:30px}.nett.soft{background:var(--ok10);color:var(--ink);border:1px solid #cfe6da}.nett.soft b{font-size:15px}.nett.soft .wf{color:var(--ok)}
 .netd{display:flex;flex-wrap:wrap;gap:6px}.netd span{padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.22);font-size:13px}.netd span.y{background:#fff;color:var(--ok);font-weight:700}.nett.soft .netd span{background:var(--s10);color:var(--ink2)}.nett.soft .netd span.y{background:var(--ok);color:#fff}
-.tops{display:flex;gap:12px;align-items:stretch}.tops>div{flex:1;min-width:0;display:flex}.tops>div:empty{display:none}.tops .nett,.tops .lockc{flex:1;margin-bottom:12px;padding:10px 14px}.tops .nett>div:nth-child(2),.tops .lockc>div:first-child{min-width:200px}
+.tops{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 12px}.tops>div{min-width:0;display:flex}.tops:has(>#drawTop:empty)>#netT{grid-column:1/-1}.tops>div:empty{display:none}.tops .nett,.tops .lockc{flex:1;margin-bottom:12px;padding:10px 14px}.tops .nett>div:nth-child(2),.tops .lockc>div:first-child{min-width:200px}
 #drawR{display:flex;flex-direction:column}#drawR>.card:nth-child(2){order:-1}
 @media(max-width:1180px){.tops{display:block}}
-.tops>#netT{flex:1.25}.tops .nett b{font-size:17px;white-space:nowrap}.tops .nett{flex-wrap:nowrap}.tops .netd{flex:none}@media(max-width:1300px){.tops .nett{flex-wrap:wrap}}@media(max-width:560px){.tops .nett b{white-space:normal}}
+.tops .nett b{font-size:17px;white-space:nowrap}.tops .nett{flex-wrap:nowrap}.tops .netd{flex:none}@media(max-width:1300px){.tops .nett{flex-wrap:wrap}}@media(max-width:560px){.tops .nett b{white-space:normal}}
 
 </style>
 </head>
@@ -134,7 +134,7 @@ dialog#modal{border:0;border-radius:10px;padding:20px;width:min(460px,92vw);box-
 <script>
 'use strict';
 /* ========== 共用工具 ========== */
-const VERSION='v0.6.0';
+const VERSION='v0.6.1';
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=(n=10)=>{const a='abcdefghjkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(n));return [...b].map(x=>a[x%a.length]).join('');};
@@ -389,6 +389,9 @@ async function loadTheme(video){
   const base=window.LD_THEME?{...window.LD_THEME,img:{...window.LD_THEME.img,...(window.LD_VIDEO?{video:window.LD_VIDEO}:{})}}:null;
   return mergeTheme(base,loc);
 }
+/* 活動文字與顏色由主控台即時帶給其他裝置，不必換檔案 */
+const txOf=t=>({ev:t.ev,c1:t.c1,c2:t.c2,glow:t.glow,bg:t.bg,top:t.top});
+let txOld='';function liveTx(tx){const j=JSON.stringify(tx);if(j===txOld)return;txOld=j;themeVars(tx);$$('[data-ev]').forEach(e=>e.textContent=tx.ev[e.dataset.ev]||'');}
 function themeVars(t){const s=document.documentElement.style;s.setProperty('--c1',t.c1);s.setProperty('--c2',t.c2);s.setProperty('--glow',t.glow);s.setProperty('--sbg',t.bg);}
 const bgUrl=u=>u?`background-image:url('${u}')`:'';
 
@@ -527,7 +530,7 @@ async function stagePage(q){
   document.body.innerHTML='<div id="sc"></div><div id="sl" hidden></div><button id="fs">點一下全螢幕（或按 F11）</button><label id="ip" hidden>匯入佈景音效包<input type="file" accept=".json" hidden></label>';
   let theme=await loadTheme(true),cur=null,timer=null,sig='';themeVars(theme);
   const A=preview?null:Sound();let snd={};if(A){try{snd=await DB.get('sounds')||{};}catch(e){}A.load(snd);}
-  let packVer='';const usePack=o=>{theme=mergeTheme(theme,o.theme);if(A)A.load(o.sounds);themeVars(theme);};
+  let packVer='',txS='';const usePack=o=>{theme=mergeTheme(theme,o.theme);txS='';if(A)A.load(o.sounds);themeVars(theme);};
   if(remote){try{const o=await DB.get('rpack');if(o){packVer=o.ver;usePack(o);}}catch(e){}
     $('#ip').hidden=false;$('#ip input').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());if(o.app!=='lucky_draw_pack')throw 0;await DB.set('rpack',o);packVer=o.ver;usePack(o);sig='';if(cur)show(cur);$('#ip').firstChild.textContent='已匯入佈景音效包';setTimeout(()=>$('#ip').hidden=true,2500);}catch(x){$('#ip').firstChild.textContent='檔案不對，請重選';}};}
   let popN=0,popD='';
@@ -567,7 +570,7 @@ async function stagePage(q){
   const got=async m=>{if(remote&&m.t==='link'){const e=$('#sl');e.hidden=m.s==='ok';e.innerHTML=m.s==='ok'?'':`<b>${m.s==='deny'?'無法連線':'正在連線'}</b><p>${esc(m.m||'')}</p>`;return;}
     if(remote&&m.t==='pack'){if(!m.n||m.ver===pk.ver||m.ver===packVer)return;pk={ver:m.ver,n:m.n,a:[]};up.send({t:'part',ver:m.ver,i:0});return;}
     if(remote&&m.t==='part'){if(m.ver!==pk.ver||m.i!==pk.a.length)return;pk.a.push(m.d);if(pk.a.length<pk.n){up.send({t:'part',ver:pk.ver,i:pk.a.length});return;}
-      const o=JSON.parse(pk.a.join(''));pk.a=[];usePack(o);DB.set('rpack',{ver:pk.ver,...o}).catch(()=>{});if(cur&&!['rolling','series'].includes(cur.screen)){sig='';show(cur);}return;}if(m.t==='view')show(m.v);if(m.t==='theme'&&!remote){theme=await loadTheme(true);themeVars(theme);if(cur){sig='';show(cur);}}if(m.t==='sounds'&&A){try{snd=await DB.get('sounds')||{};}catch(e){}A.load(snd);}if(m.t==='bye')show({screen:'black'});};
+      const o=JSON.parse(pk.a.join(''));pk.a=[];usePack(o);DB.set('rpack',{ver:pk.ver,...o}).catch(()=>{});if(cur&&!['rolling','series'].includes(cur.screen)){sig='';show(cur);}return;}if(m.t==='view'){if(remote&&m.tx){const j=JSON.stringify(m.tx);if(j!==txS&&!['rolling','series'].includes(m.v.screen)){txS=j;theme=mergeTheme(theme,m.tx);themeVars(theme);sig='';}}show(m.v);}if(m.t==='theme'&&!remote){theme=await loadTheme(true);themeVars(theme);if(cur){sig='';show(cur);}}if(m.t==='sounds'&&A){try{snd=await DB.get('sounds')||{};}catch(e){}A.load(snd);}if(m.t==='bye')show({screen:'black'});};
   if(remote)up=client(q,'stage',m=>got(m));else bc.onmessage=e=>got(e.data);
   show({screen:'black'});bc.postMessage({t:'hello'});
   if(preview){$('#fs').remove();return;}
@@ -632,7 +635,7 @@ async function checkinPage(q){
   document.body.className='desk';document.title='活動報到';const t=await loadTheme(false);themeVars(t);
   const jget=(k,d)=>{try{return JSON.parse((k==='ld-queue'?localStorage:sessionStorage).getItem(k))||d;}catch(e){return d;}},jset=(k,v)=>{try{(k==='ld-queue'?localStorage:sessionStorage).setItem(k,JSON.stringify(v));}catch(e){}};
   let locked=false,queue=jget('ld-queue',[]),list=jget('ld-roster',[]),filt='todo',link=null,ls={s:'wait',m:'連線中'};
-  document.body.innerHTML=`<header class="d-top"><div><b>${esc(t.ev.title)}</b>報到台</div><div id="ks" class="k-s"></div></header>
+  document.body.innerHTML=`<header class="d-top"><div><b><span data-ev="title">${esc(t.ev.title)}</span></b>報到台</div><div id="ks" class="k-s"></div></header>
    <div id="lkb" class="lkb" hidden>目前不開放取消報到。需要更正時，請聯絡主控台。</div><main class="d-main"><section class="d-left"><label for="ki">掃描報到碼，或輸入員編、姓名</label><input id="ki" autocomplete="off" enterkeyhint="search" placeholder="例如 A1234 或 王小明"><div id="kr" aria-live="assertive"></div><div class="d-cnt" id="dc"></div><button class="btn" id="dn">現場新增人員</button><form id="nf" hidden><label>姓名<input class="f" id="n1" required></label><label>部門或單位<input class="f" id="n2"></label><label>桌次<input class="f" id="n3"></label><button class="btn btn-p">新增並報到</button><p class="note">新增後，資料會送到主控台確認。</p></form></section>
    <section class="d-right"><div class="pillrow" id="df"></div><div id="dl"></div></section></main>`;
   const I=$('#ki'),R=$('#kr');let clr;const F=()=>{if(!document.activeElement||document.activeElement===document.body||document.activeElement.tagName==='BUTTON')I.focus();};
@@ -648,7 +651,7 @@ async function checkinPage(q){
   const enter=v=>{const id=normId(v);let h=list.filter(p=>p[0]===id);if(!h.length)h=list.filter(p=>p[1]===normName(v));
     if(h.length===1){if(h[0][4]){say('warn',`<b>${esc(h[0][1])}</b> 已經報到過了${h[0][3]?`<div class="k-tb">桌次 <strong>${esc(h[0][3])}</strong></div>`:''}`);I.value='';draw();}else mark(h[0][0],true);}
     else if(h.length>1){say('warn','有同名同仁，請從右邊名單點選');draw();}else{say('err',`查不到「${esc(v)}」，請確認或現場新增`);draw();}};
-  link=client(q,'checkin',m=>{
+  link=client(q,'checkin',m=>{if(m.tx)liveTx(m.tx);
     if(m.t==='link'){ls=m;bar();if(m.s==='ok')queue.forEach(x=>link&&link.send(x));}
     if(m.t==='ack'){queue=queue.filter(x=>x.q!==m.q);jset('ld-queue',queue);bar();}
     if(m.t==='state'&&queue.length)queue.forEach(x=>link.send(x));
@@ -665,7 +668,7 @@ async function redeemPage(q){
   document.body.className='desk';document.title='兌獎台';const t=await loadTheme(false);themeVars(t);
   const Q='ld-claimq';let queue=[],list=[],filt='todo',link=null,ls={s:'wait',m:'連線中'};try{queue=JSON.parse(localStorage.getItem(Q)||'[]');list=JSON.parse(sessionStorage.getItem('ld-claims')||'[]');}catch(e){}
   const keep=()=>{try{localStorage.setItem(Q,JSON.stringify(queue));sessionStorage.setItem('ld-claims',JSON.stringify(list));}catch(e){}};
-  document.body.innerHTML=`<header class="d-top"><div><b>${esc(t.ev.title)}</b>兌獎台</div><div id="ks" class="k-s"></div></header><main class="d-main"><section class="d-left"><label for="ki">掃描同仁手機上的 QR Code，或輸入員編、姓名</label><input id="ki" autocomplete="off" enterkeyhint="search" placeholder="例如 A1234 或 王小明"><div id="kr" aria-live="assertive"></div><div class="d-cnt" id="dc"></div><p class="note">請核對本人識別證再發獎品。手機畫面只是輔助，以這裡顯示的紀錄為準。</p></section><section class="d-right"><div class="pillrow" id="df"></div><div id="dl"></div></section></main>`;
+  document.body.innerHTML=`<header class="d-top"><div><b><span data-ev="title">${esc(t.ev.title)}</span></b>兌獎台</div><div id="ks" class="k-s"></div></header><main class="d-main"><section class="d-left"><label for="ki">掃描同仁手機上的 QR Code，或輸入員編、姓名</label><input id="ki" autocomplete="off" enterkeyhint="search" placeholder="例如 A1234 或 王小明"><div id="kr" aria-live="assertive"></div><div class="d-cnt" id="dc"></div><p class="note">請核對本人識別證再發獎品。手機畫面只是輔助，以這裡顯示的紀錄為準。</p></section><section class="d-right"><div class="pillrow" id="df"></div><div id="dl"></div></section></main>`;
   const I=$('#ki'),R=$('#kr');let who='';
   const bar=()=>{$('#ks').className='k-s '+ls.s;$('#ks').textContent=(ls.s==='ok'?'已連線主控台'+(ls.m?`（${ls.m}）`:''):ls.m||'離線')+(queue.length?`，${queue.length} 筆等待補送`:'');$('#dc').innerHTML=`<b>${list.filter(w=>w[7]).length}</b> / ${list.length} 份已領取`;};
   const row=w=>`<div class="d-r r5 ${w[7]?'in':''}"><div><b>${esc(w[4])}</b><span>${esc(w[3])}${w[5]?'，編號 '+esc(w[5]):''}</span></div><div>${esc(w[2])} <span>${esc(w[1])}</span></div>${w[7]?`<button class="btn" data-w="${esc(w[0])}" data-on="0">取消領取</button>`:`<button class="btn btn-p" data-w="${esc(w[0])}" data-on="1">確認領取</button>`}</div>`;
@@ -675,7 +678,7 @@ async function redeemPage(q){
   const enter=v=>{const id=normId(v),ids=[...new Set(list.filter(w=>w[1]===id||w[2]===normName(v)).map(w=>w[1]))];I.value='';
     if(!ids.length){who='';R.innerHTML=`<div class="k-m err">「${esc(v)}」沒有中獎紀錄</div>`;}else if(ids.length>1){who='';I.value=v;R.innerHTML='<div class="k-m warn">有同名同仁，請核對員編</div>';}
     else{who=ids[0];card();}draw();};
-  link=client(q,'redeem',m=>{if(m.t==='link'){ls=m;bar();}if((m.t==='link'&&m.s==='ok')||m.t==='state')queue.forEach(x=>link&&link.send(x));
+  link=client(q,'redeem',m=>{if(m.tx)liveTx(m.tx);if(m.t==='link'){ls=m;bar();}if((m.t==='link'&&m.s==='ok')||m.t==='state')queue.forEach(x=>link&&link.send(x));
     if(m.t==='ack'){queue=queue.filter(x=>x.q!==m.q);keep();bar();}if(m.t==='claims'){list=m.list;for(const x of queue){const w=list.find(y=>y[0]===x.w);if(w)w[7]=x.on?1:0;}keep();draw();}});
   scanner(I,enter);I.oninput=()=>{who='';R.innerHTML='';draw();};
   document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.f){filt=b.dataset.f;who='';I.value='';R.innerHTML='';draw();}
@@ -686,7 +689,7 @@ async function buttonPage(q){
   document.body.className='kiosk btnpage';document.title='抽獎按鈕';const t=await loadTheme(false);themeVars(t);
   document.body.innerHTML=`<div class="k-bg" style="${bgUrl(t.img.kv)}"></div><main class="b-main"><div id="bt" class="b-t"></div><button id="bb" disabled><span>等待開放</span></button><div id="bh" class="b-h">主持人開放後，按鈕會亮起</div></main><div id="ks" class="k-s"></div>`;
   const B=$('#bb');let cool=0;try{navigator.wakeLock?.request('screen').catch(()=>{});}catch(e){}
-  const link=client(q,'button',m=>{
+  const link=client(q,'button',m=>{if(m.tx)liveTx(m.tx);
     if(m.t==='link'){$('#ks').className='k-s '+m.s;$('#ks').textContent=m.s==='ok'?'已連線'+(m.m?`（${m.m}，按下後約 3 秒反應）`:''):m.m||'';if(m.s!=='ok')B.disabled=true;}
     if(m.t==='state'){B.disabled=!m.can;$('span',B).textContent=m.can?(m.phase==='rolling'?'停！':'開獎'):m.phase==='rolling'?'開獎中':'等待開放';$('#bt').textContent=m.prize||'';$('#bh').textContent=m.can?'':'主持人開放後，按鈕會亮起';}
   });
@@ -698,18 +701,21 @@ async function buttonPage(q){
 /* ========== 同仁手機頁：登入、我的獎品、活動資訊 ========== */
 const gasUrl=g=>/^localhost:\d+$/.test(g)?`http://${g}/`:/^[\w-]{20,120}$/.test(g)?`https://script.google.com/macros/s/${g}/exec`:'';
 async function eventPage(q){
-  document.body.className='h5';const [t]=await Promise.all([loadTheme(false),loadScript('winners.js')]);themeVars(t);const e=t.ev,W=window.LD_WINNERS;document.title=e.title;
+  document.body.className='h5';const [t]=await Promise.all([loadTheme(false),loadScript('winners.js')]);let e=t.ev;const W=window.LD_WINNERS;document.title=e.title;
   const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v));}catch(x){return null;}};
   if(q.get('s'))ls('ld-src',{g:q.get('g')||'',s:q.get('s')});
   const src=ls('ld-src'),live=src&&src.s?src:null;
   let me=ls('ld-me'),data=ls('ld-mine'),state='',at=0,busy=false,known=data?data.w.length:0;
-  document.body.innerHTML=`<div class="h-wrap"><section id="mine"></section><section class="h-hero" style="${bgUrl(t.img.kv)}"><div class="h-info"><div class="h-d">${esc(e.date)}</div><div>${esc(e.time1)}</div><div>${esc(e.time2)}</div><p>${esc(e.place)}<br>${esc(e.addr)}</p><small>${esc(e.host)}</small></div></section>
-   <section class="h-body" style="${bgUrl(t.img.h5bg)}"><div id="login"></div>${e.mrt||e.park||t.img.map?`<h2>交通資訊</h2>${e.mrt?`<h3>捷運</h3><p>${esc(e.mrt)}</p>`:''}${e.park?`<h3>停車</h3><p>${esc(e.park)}</p>`:''}${t.img.map?`<img src="${t.img.map}" alt="交通地圖">`:''}`:''}</section></div>`;
+  document.body.innerHTML=`<div class="h-wrap"><section id="mine"></section><section class="h-hero" style="${bgUrl(t.img.kv)}"><div class="h-info" id="hi"></div></section>
+   <section class="h-body" style="${bgUrl(t.img.h5bg)}"><div id="login"></div><div id="ht"></div></section></div>`;
+  const info=()=>{document.title=e.title;$('#hi').innerHTML=`<div class="h-d">${esc(e.date)}</div><div>${esc(e.time1)}</div><div>${esc(e.time2)}</div><p>${esc(e.place)}<br>${esc(e.addr)}</p><small>${esc(e.host)}</small>`;
+    $('#ht').innerHTML=e.mrt||e.park||t.img.map?`<h2>交通資訊</h2>${e.mrt?`<h3>捷運</h3><p>${esc(e.mrt)}</p>`:''}${e.park?`<h3>停車</h3><p>${esc(e.park)}</p>`:''}${t.img.map?`<img src="${t.img.map}" alt="交通地圖">`:''}`:'';};
+  let infoAt=0;const setTx=tx=>{e={...e,...tx.ev};themeVars(tx);info();};themeVars(t);const old=ls('ld-tx');live&&old&&old.s===live.s?setTx(old.tx):info();
   const mkq=id=>{const g=qrcode(0,'M');g.addData(id,'Byte');g.make();return `<div class="h-qr">${g.createSvgTag({cellSize:8,margin:16,scalable:true})}<b>${esc(id)}</b></div>`;};
   /* 回傳 {ok:有沒有取得資料, found:有沒有這個人, d} */
   /* 直接問主控台：問題與答案都經加密轉送，答案只有本人的員編加姓名解得開 */
   let bus=null,bh='',up='',ek=null,wait=null,seenAt=0,last='';
-  const openBus=async(h,k)=>{if(bh===h&&bus){return;}bus&&bus.close();bh=h;seenAt=0;up=await mqTopic('eu|'+live.s);ek=await mqHash('ek|'+live.s);bus=mqBus([await mqTopic('ed|'+live.s+'|'+h)],async(t,s)=>{let o;try{o=s[0]==='N'?{none:1,...await mqOpen(ek,s.slice(1))}:await mqOpen(k,s.slice(1));}catch(e){return;}if(o.at<seenAt)return;seenAt=o.at;const r=o.none?{ok:!o.wait,found:false}:{ok:true,found:true,d:o.d};if(wait){const w=wait;wait=null;w(r);}else if(me&&r.found)got(r);},n=>{if(n&&wait)askBus();});};
+  const openBus=async(h,k)=>{if(bh===h&&bus){return;}bus&&bus.close();bh=h;seenAt=0;infoAt=0;up=await mqTopic('eu|'+live.s);ek=await mqHash('ek|'+live.s);const it=await mqTopic('ei|'+live.s);bus=mqBus([it,...(h?[await mqTopic('ed|'+live.s+'|'+h)]:[])],async(t,s)=>{let o;if(t===it){try{o=await mqOpen(ek,s);}catch(x){return;}if(o.at>infoAt&&o.tx){infoAt=o.at;ls('ld-tx',{s:live.s,tx:o.tx});setTx(o.tx);}return;}try{o=s[0]==='N'?{none:1,...await mqOpen(ek,s.slice(1))}:await mqOpen(k,s.slice(1));}catch(e){return;}if(o.at<seenAt)return;seenAt=o.at;const r=o.none?{ok:!o.wait,found:false}:{ok:true,found:true,d:o.d};if(wait){const w=wait;wait=null;w(r);}else if(me&&r.found)got(r);},async n=>{if(!n)return;if(wait)askBus();if(!infoAt)bus&&bus.pub(up,await mqSeal(ek,{info:1,i:uid(8)}));});};
   const askBus=async()=>{if(bus)bus.pub(up,await mqSeal(ek,{h:bh,i:uid(8)}));};
   const viaBus=async(h,k)=>{await openBus(h,k);return await new Promise(res=>{wait=res;askBus();const t=setInterval(()=>wait===res?askBus():clearInterval(t),2500);setTimeout(()=>{clearInterval(t);if(wait===res){wait=null;res(null);}},9000);});};
   const load=async u=>{
@@ -730,11 +736,11 @@ async function eventPage(q){
       ${w.length?`<h2>恭喜中獎</h2>${w.map(x=>`<div class="h-w ${x.c?'got':''}"><small>${esc(x.t)}${x.n?'，編號 '+esc(x.n):''}${x.r?'（彩排）':''}</small><b>${esc(x.p)}</b><i>${x.c?'已領取':x.c===undefined?'':'尚未領取'}</i></div>`).join('')}`:`<p class="m-no">${!data&&!W?'得獎結果還沒開放查詢，抽獎時再回來看看。':data&&data.fin?'這次沒有中獎，謝謝你今天的參與。':'目前還沒有中獎，抽到時會顯示在這裡。'}</p>`}
       <div class="m-q">${mkq(me.id)}<p>${data&&data.ck===0?'報到時出示給報到台掃描':w.some(x=>!x.c)?'兌獎時出示給兌獎台掃描，並帶識別證':'報到、兌獎時出示這個 QR Code'}</p><div id="ck"></div></div>
       <button class="h-btn" id="rf">${busy?'更新中':'更新'}</button><p class="m-up">${state||(at?'更新時間 '+new Date(at).toLocaleTimeString('zh-TW',{hour12:false}):'')}</p>`;
-    clock();$('#lout').onclick=()=>{me=null;data=null;['ld-me','ld-mine','ld-dk'].forEach(k=>ls(k,null));draw();};$('#rf').onclick=()=>pull(true);
+    clock();$('#lout').onclick=()=>{bus&&bus.close();bus=null;bh='';me=null;data=null;['ld-me','ld-mine','ld-dk'].forEach(k=>ls(k,null));draw();};$('#rf').onclick=()=>pull(true);
   };
   const pull=async man=>{if(!me||busy||(!live&&!W))return;busy=true;if(man)draw();try{got(await load(me));}catch(x){state='網路不穩，顯示的是上次的資料';}busy=false;draw();};
   const got=r=>{if(r.ok&&!r.found){state='名單裡找不到你的資料，請洽報到台';}else if(r.ok){data=r.d;at=Date.now();state='';ls('ld-mine',data);if(data.w.length>known){navigator.vibrate?.([120,60,120]);scrollTo({top:0,behavior:'smooth'});}known=data.w.length;}else state=data?'主控台沒有回應，顯示的是上次的資料':'';draw();};
-  draw();pull();setInterval(clock,1000);addEventListener('online',()=>bus&&bus.kick(true));
+  draw();if(live&&!me)openBus('',null);pull();setInterval(clock,1000);addEventListener('online',()=>bus&&bus.kick(true));
   if(live){const loop=()=>setTimeout(async()=>{if(!document.hidden)await pull();loop();},35000+randInt(20000));loop();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-at>8000){bus&&bus.kick(true);pull();}});}
 }
 
@@ -789,7 +795,7 @@ const tag=(t,c)=>`<span class="tag ${c}">${esc(t)}</span>`;
 const sw=(c,on,label,d='')=>`<label class="sw"><input type="checkbox" data-c="${c}" ${d} ${on?'checked':''}><i></i><span>${label}</span></label>`;
 
 const NAV=[['draw','抽獎控制台','monitor-play'],['people','人員與報到','users'],['prizes','獎品設定','gift'],['wins','得獎紀錄','trophy'],['theme','佈景與音效','image'],['links','大螢幕與連線','cast'],['settings','活動設定','settings'],['accounts','帳號管理','user-cog']];
-const VERS=[['v0.6.0','2026-12-31',['不同網路也能連：報到台、兌獎台、手機按鈕、另一台大螢幕和同仁手機都不用再設定','控制台顯示目前能不能跨網路操控']],['v0.5.3','2026-12-30',['控制台上方加上 Wi-Fi 提示，並顯示各裝置連線數']],['v0.5.2','2026-12-30',['按鈕還沒開放就按時，手機會說明原因，主控台會提醒按「開放按鈕」','可設定「送上大螢幕時自動開放按鈕」']],['v0.5.1','2026-12-30',['誰不在抽獎池、原因與核准通知，只有管理員看得到；同仁手機、報到台、大螢幕和其他帳號都不顯示']],['v0.5.0','2026-12-30',['鎖定抽獎名單：鎖定後報到不會改變抽獎池，遲到者另列清單，由主控台決定是否放行','鎖定後在主控台調整人員或資格，會先確認並留下紀錄','核准通知：鎖定後報到、現場新增的人會跳出通知，可核准或不列入']],['v0.4.0','2026-12-30',['匯出得獎名單改為 5 個工作表：得獎總表、未領取、已領取、領獎與作廢紀錄、獎品統計','領獎與取消領獎都記錄時間和登記者，得獎紀錄頁可看領獎時間']],['v0.3.0','2026-12-30',['得獎名單和獎品一覽有多頁時自動換頁，可調秒數、暫停','開獎時間改由主控台計時，修正有時會等到 25 秒','抽獎時顯示滾動名單、進度條和人數；可選 3 秒或 5 秒快速公布','不同網路也能連：先直連，連不上自動走加密的雲端中繼','彩排後一鍵重置，可先存好預備狀態，重置後也能反悔一次']],['v0.2.0','2026-12-30',['另一台電腦的大螢幕：修正連線太早中斷、先傳畫面再傳圖片，連不上時會說明原因','同仁手機登入：看自己的桌次、報到狀態和獎品，出示 QR Code 兌獎','新增兌獎台：掃 QR Code 確認領取，斷線會先暫存','新增得獎結果即時發布（Google Apps Script，內容加密）']],['v0.1.0','2026-12-30',['首版：抽獎控制台、人員與報到、獎品設定、得獎紀錄、佈景與音效、大螢幕、報到台、手機按鈕、手機活動頁','抽法三種：整批一次公布、逐位陸續揭曉、一位一位按','同名商品合併顯示為「商品 × 數量」','匯入 Excel 時只收白名單欄位，電話、證件號碼、餐飲、人事資料不讀入系統','每次異動立即存檔，可復原；支援離線開啟與自動備份檔']]];
+const VERS=[['v0.6.1','2026-12-30',['活動文字和顏色改了之後，主控台、大螢幕、報到台、兌獎台和同仁手機會一起更新','控制台上方提示和下方欄位對齊']],['v0.6.0','2026-12-30',['不同網路也能連：報到台、兌獎台、手機按鈕、另一台大螢幕和同仁手機都不用再設定','控制台顯示目前能不能跨網路操控']],['v0.5.3','2026-12-30',['控制台上方加上 Wi-Fi 提示，並顯示各裝置連線數']],['v0.5.2','2026-12-30',['按鈕還沒開放就按時，手機會說明原因，主控台會提醒按「開放按鈕」','可設定「送上大螢幕時自動開放按鈕」']],['v0.5.1','2026-12-30',['誰不在抽獎池、原因與核准通知，只有管理員看得到；同仁手機、報到台、大螢幕和其他帳號都不顯示']],['v0.5.0','2026-12-30',['鎖定抽獎名單：鎖定後報到不會改變抽獎池，遲到者另列清單，由主控台決定是否放行','鎖定後在主控台調整人員或資格，會先確認並留下紀錄','核准通知：鎖定後報到、現場新增的人會跳出通知，可核准或不列入']],['v0.4.0','2026-12-30',['匯出得獎名單改為 5 個工作表：得獎總表、未領取、已領取、領獎與作廢紀錄、獎品統計','領獎與取消領獎都記錄時間和登記者，得獎紀錄頁可看領獎時間']],['v0.3.0','2026-12-30',['得獎名單和獎品一覽有多頁時自動換頁，可調秒數、暫停','開獎時間改由主控台計時，修正有時會等到 25 秒','抽獎時顯示滾動名單、進度條和人數；可選 3 秒或 5 秒快速公布','不同網路也能連：先直連，連不上自動走加密的雲端中繼','彩排後一鍵重置，可先存好預備狀態，重置後也能反悔一次']],['v0.2.0','2026-12-30',['另一台電腦的大螢幕：修正連線太早中斷、先傳畫面再傳圖片，連不上時會說明原因','同仁手機登入：看自己的桌次、報到狀態和獎品，出示 QR Code 兌獎','新增兌獎台：掃 QR Code 確認領取，斷線會先暫存','新增得獎結果即時發布（Google Apps Script，內容加密）']],['v0.1.0','2026-12-30',['首版：抽獎控制台、人員與報到、獎品設定、得獎紀錄、佈景與音效、大螢幕、報到台、手機按鈕、手機活動頁','抽法三種：整批一次公布、逐位陸續揭曉、一位一位按','同名商品合併顯示為「商品 × 數量」','匯入 Excel 時只收白名單欄位，電話、證件號碼、餐飲、人事資料不讀入系統','每次異動立即存檔，可復原；支援離線開啟與自動備份檔']]];
 const HELP={draw:'1. 左邊選獎品和抽法。2. 按「送上大螢幕」預告獎品。3. 按「開放按鈕」後，投影筆或手機按鈕才會有反應；你也可以自己按「開始」。4. 得獎者不在場時，在右邊按「作廢並補抽」。',people:'格子點一下就能改。「移出」只是這次不抽，隨時可以恢復；「刪除」會把資料拿掉。',prizes:'格子點一下就能改，數量不能低於已抽出的份數。每項獎品可以另外設定資格條件。',wins:'領獎時勾選已領獎。作廢後名額會自動回到獎品，可以馬上補抽。',theme:'每個圖片欄位都寫了給設計部的規格，也可以下載版位示意圖。上傳後存在這台電腦，重新整理不會不見。',links:'大螢幕建議接在這台電腦上，用延伸螢幕。報到台和手機按鈕掃 QR Code 或開連結就能連上。',settings:'三種獎的預設資格、抽獎節奏，以及活動結束後的資料清理。',accounts:'操作員不能改佈景、設定和帳號；報到員只能處理人員與報到。誰不在抽獎池、核准通知和名單鎖定，只有管理員看得到。'};
 
 function topbar(){
@@ -872,8 +878,8 @@ function curView(){
   if(L.screen==='reveal'){const o=L.mode==='one'&&ws.length?S.prizes.find(p=>p.id===ws[0].prizeId):null;return {...base,type:it[0]?.type,groups:groupItems(it),prog:o&&o.qty>1?`第 ${drawnOf(S,o.id)} 位，共 ${o.qty} 位`:''};}
   return base;
 }
-let bcS=null,psT;function pushStage(){clearTimeout(psT);psT=setTimeout(()=>{const v=curView();bcS&&bcS.postMessage({t:'view',v});sendRole('stage',{t:'view',v});sendBtn();},15);}
-const btnState=()=>{const p=L.targets.find(t=>t.n>0),z=p&&S.prizes.find(x=>x.id===p.prizeId);return {t:'state',can:L.armed&&(L.phase!=='rolling'||(rollStoppable())),phase:L.phase,prize:z?z.name:'',checked:S.people.filter(x=>x.checked).length};};
+let bcS=null,psT;function pushStage(){clearTimeout(psT);psT=setTimeout(()=>{const v=curView();bcS&&bcS.postMessage({t:'view',v});sendRole('stage',{t:'view',v,tx:txOf(theme)});sendBtn();},15);}
+const btnState=()=>{const p=L.targets.find(t=>t.n>0),z=p&&S.prizes.find(x=>x.id===p.prizeId);return {t:'state',can:L.armed&&(L.phase!=='rolling'||(rollStoppable())),phase:L.phase,prize:z?z.name:'',checked:S.people.filter(x=>x.checked).length,tx:txOf(theme)};};
 const rollStoppable=()=>curAnim()==='roll'&&S.settings.autoStop===0;
 const curAnim=()=>{const v=L.screen==='rolling'?curView():null;return v?(v.anim==='video'&&theme.img.video?'video':'roll'):'';};
 
@@ -1030,14 +1036,16 @@ function specImg(k){
 let sounds={};
 PG.theme=()=>{
   const e=theme.ev,F=(k,l,ph='')=>`<label class="fl">${l}<input class="f" data-c="ev" data-f="${k}" data-k="ev${k}" value="${esc(e[k])}" placeholder="${ph}"></label>`;
-  return `<div class="bar"><p class="note grow">上傳後會存在這台電腦的瀏覽器，重新整理、關機都還在。別的裝置（手機活動頁、另一台大螢幕）要看到新佈景，請按「匯出佈景檔」，把檔案放到 GitHub。</p><div class="pillrow">${btn('thOut','匯出佈景檔',{i:'download'})}${btn('specX','下載設計規格表')}${btn('thReset','還原成內建佈景',{c:'btn-d'})}</div></div>
-  <div class="card"><h3>活動文字</h3><div class="g3">${F('title','活動名稱')}${F('date','日期','3.16 (MON)')}${F('time1','時間第一行','17:30 開放入場')}${F('time2','時間第二行','18:00 正式開始')}${F('place','地點')}${F('addr','地址')}${F('host','邀請人')}${F('mrt','捷運資訊')}${F('park','停車資訊')}</div>
+  return `<div class="bar"><p class="note grow">上傳後會存在這台電腦的瀏覽器，重新整理、關機都還在。活動文字和顏色改完，會立刻更新到已連線的裝置。圖片和動畫要給別的裝置看，請按「匯出佈景檔」，把檔案放到 GitHub。</p><div class="pillrow">${btn('thOut','匯出佈景檔',{i:'download'})}${btn('specX','下載設計規格表')}${btn('thReset','還原成內建佈景',{c:'btn-d'})}</div></div>
+  <div class="card"><h3>活動文字</h3><p class="note">每年直接在這裡改，離開欄位就會存檔並套用。主視覺圖片裡的標題是圖的一部分，要換圖才會變。</p><div class="g3">${F('title','活動名稱')}${F('date','日期','3.16 (MON)')}${F('time1','時間第一行','17:30 開放入場')}${F('time2','時間第二行','18:00 正式開始')}${F('place','地點')}${F('addr','地址')}${F('host','邀請人')}${F('mrt','捷運資訊')}${F('park','停車資訊')}</div>
    <h3>文字顏色與位置</h3><div class="g3">${[['c1','強調色（獎品名）'],['c2','文字色（得獎者）'],['glow','文字光暈色'],['bg','底色']].map(([k,l])=>`<label class="fl">${l}<input type="color" data-c="col" data-f="${k}" value="${theme[k]}"></label>`).join('')}<label class="fl">名單從上方第幾 px 開始<input class="f" type="number" min="120" max="500" data-c="col" data-f="top" value="${theme.top}"></label><label class="fl">動畫播到第幾秒公布（0 為播完）<input class="f" type="number" min="0" max="20" step="0.1" data-c="col" data-f="vsec" value="${theme.vsec||0}"></label></div></div>
   <div class="slots">${SLOTS.map(([k,n,use])=>{const s=SPEC[k],u=theme.img[k];return `<div class="card slot"><div class="thumb ${s.h>s.w?'tall':''}">${u?(k==='video'?`<video src="${u}" muted playsinline preload="metadata" controls></video>`:`<img src="${u}" alt="${esc(n)}">`):'<span>尚未上傳</span>'}</div><div><h3>${n}</h3><p>${use}</p><dl><dt>尺寸</dt><dd>${s.w}×${s.h} px</dd><dt>格式</dt><dd>${s.fmt}，${s.mb} MB 以內</dd>${s.safe.map(b=>`<dt>留白</dt><dd>${b[4]}：${b[2]}×${b[3]}，左上角 (${b[0]}, ${b[1]})</dd>`).join('')}<dt>提醒</dt><dd>${s.tip}</dd></dl><div class="pillrow"><label class="btn btn-p">${ic('upload')}${u?'更換':'上傳'}<input type="file" hidden data-c="up" data-f="${k}" accept="${k==='video'?'video/mp4,video/webm':'image/jpeg,image/png,image/webp'}"></label>${btn('specI','下載版位示意圖',{d:`data-f="${k}"`})}${u?btn('slotDel','移除',{d:`data-f="${k}"`}):''}</div></div></div>`;}).join('')}</div>
   <div class="card"><div class="bar"><h3>音樂與音效</h3><div class="pillrow"><label class="btn btn-p">${ic('upload')}匯入音效包<input type="file" hidden data-c="pack" accept=".json,.ldpack"></label></div></div><p class="note">沒有上傳音檔時，系統會用合成音代替；待機音樂則是沒有聲音。聲音從大螢幕那個視窗播放。</p>
    <div class="tw"><table class="tbl"><thead><tr><th>用途</th><th>什麼時候播</th><th>建議長度</th><th>目前音檔</th><th></th></tr></thead><tbody>${SNDS.map(([k,n,w,l])=>{const s=sounds[k];return `<tr><td><b>${n}</b></td><td>${w}</td><td>${l}<br><small>MP3 或 M4A，8 MB 以內</small></td><td class="tw2">${s?esc(s.name)+(s.credit?`<br><small>${esc(s.credit)}</small>`:''):'內建合成音'}</td><td class="nw">${btn('sPlay','試聽',{d:`data-f="${k}"`})}<label class="btn">上傳<input type="file" hidden data-c="sup" data-f="${k}" accept="audio/*"></label>${s?btn('sDel','移除',{d:`data-f="${k}"`}):''}</td></tr>`;}).join('')}</tbody></table></div></div>`;
 };
-async function saveTheme(patch){let loc=(await DB.get('theme'))||{};loc={...loc,...patch,img:{...loc.img,...patch.img},ev:{...loc.ev,...patch.ev}};await DB.set('theme',loc);theme=await loadTheme(true);readVid();bcS.postMessage({t:'theme'});sendTheme();savedAt=Date.now();}
+async function saveTheme(patch){let loc=(await DB.get('theme'))||{};loc={...loc,...patch,img:{...loc.img,...patch.img},ev:{...loc.ev,...patch.ev}};await DB.set('theme',loc);theme=await loadTheme(true);readVid();themeOut();savedAt=Date.now();}
+/* 佈景或文字有變：通知所有畫面 */
+function themeOut(){bcS.postMessage({t:'theme'});sendTheme();const e=$('#evt');if(e)e.textContent=theme.ev.title;pushStage();sendRole('checkin',rosterMsg());sendRole('redeem',claimsMsg());evInfo();}
 const fileUrl=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(f);});
 async function upSlot(k,f){
   const s=SPEC[k];if(f.size>s.mb*1.5*1048576)return ask('檔案太大',`<p>這個檔案 ${(f.size/1048576).toFixed(1)} MB，建議 ${s.mb} MB 以內。請設計部壓縮後再上傳。</p>`,'知道了');
@@ -1070,7 +1078,7 @@ PG.links=()=>{
    <details ${UI.gd?'open':''} ontoggle="UI.gd=this.open"><summary>進階備援：Google 雲端中繼（可以不設定）</summary><p>兩個轉送服務都故障，或要讓同仁在主控台關機後還能查結果時才需要。</p><ol class="steps"><li>按 ${btn('gasCp','複製程式碼')}</li><li>開啟 <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com 新專案</a>，刪掉原本內容後貼上，按儲存。</li><li>右上角「部署」→「新增部署作業」→ 類型選「網頁應用程式」。</li><li>執行身分選「我」，誰可以存取選「<b>所有人</b>」，按「部署」並完成授權。</li><li>複製「網頁應用程式」網址，貼到下面。</li></ol><label class="fl">網頁應用程式網址<input class="f" data-c="gas" data-k="gas" value="${esc(s.gas)}" placeholder="https://script.google.com/macros/s/…/exec"></label><p class="note">送出去的內容已加密，Google 端看不到姓名、員編和獎品。要用員編加姓名才解得開。</p></details></div>
   <div class="card"><h3>這台電腦的報到台和兌獎台</h3><p>不用網路，開在同一台電腦的另一個視窗。</p><div class="pillrow">${btn('openC','開啟報到台')}${btn('openR','開啟兌獎台')}</div></div>`;
 };
-function rosterMsg(){return {t:'roster',lock:S.settings.lock?1:0,list:S.people.map(p=>[p.id,p.name,p.dept||'',p.table||'',p.checked?1:0])};}
+function rosterMsg(){return {t:'roster',tx:txOf(theme),lock:S.settings.lock?1:0,list:S.people.map(p=>[p.id,p.name,p.dept||'',p.table||'',p.checked?1:0])};}
 let bcL=null,rT;const eachRole=(r,f)=>{for(const c of conns.values())if(c.role===r&&c.conn.open)f(m=>{try{c.conn.send(m);}catch(e){}});for(const [id,p] of localPeers)if(p.role===r&&Date.now()-p.at<8000)f(m=>bcL.postMessage({to:id,m}));};
 const sendRole=(r,m)=>{eachRole(r,f=>f(m));relPut(r,m);if(m.t===MQ_MAIN[r])mqDirty(r);};
 const sendBtn=()=>sendRole('button',btnState());
@@ -1082,7 +1090,7 @@ const packHead=()=>({t:'pack',ver:pack.ver,n:pack.n});
 const sendTheme=async()=>{await buildPack();sendRole('stage',packHead());};
 /* 兌獎台：逐位揭曉還沒結束時，不提前洩漏結果 */
 const shown=()=>S.wins.filter(w=>w.status==='valid'&&!(L.phase==='series'&&w.drawId===L.drawId));
-const claimsMsg=()=>({t:'claims',list:shown().map(w=>[w.wid,w.pid,w.name,w.type,w.prize,w.code||'',w.table||'',w.claimed?1:0])});
+const claimsMsg=()=>({t:'claims',tx:txOf(theme),list:shown().map(w=>[w.wid,w.pid,w.name,w.type,w.prize,w.code||'',w.table||'',w.claimed?1:0])});
 let cT;const claimSoon=()=>{clearTimeout(cT);cT=setTimeout(()=>sendRole('redeem',claimsMsg()),200);};
 
 /* ---------- 得獎結果即時發布（Google Apps Script） ---------- */
@@ -1153,7 +1161,7 @@ const relOn=()=>S.settings.online&&!!gasId(S.settings.gas);
 const relDev=new Map(),relAck={checkin:[],redeem:[],button:[],stage:[]},relWait=new Map();let relBusy=false,relSince=0,relT=null,relPeers=0;
 const relLive=r=>[...relDev.values()].some(d=>(!r||d.role===r)&&!d.mq&&Date.now()-d.at<60000);
 function relPut(r,m){if(!['view','roster','claims','state'].includes(m.t)||(m.t==='state'&&r!=='button')||!relOn()||!relLive(r))return;relWait.set(r,m);relFlush();}
-const relNow=r=>r==='stage'?{t:'view',v:curView()}:r==='checkin'?rosterMsg():r==='redeem'?claimsMsg():btnState();
+const relNow=r=>r==='stage'?{t:'view',v:curView(),tx:txOf(theme)}:r==='checkin'?rosterMsg():r==='redeem'?claimsMsg():btnState();
 async function relFlush(){if(relBusy||!relWait.size)return;relBusy=true;const rs=[...relWait.keys()];try{const down={};relWait.clear();for(const r of rs)down[r]=await seal(await relKeyOf(S.settings.relKey,S.settings.tk[r]),{m:relNow(r),a:relAck[r].slice(-40)});await post({down,n:Date.now()});}catch(e){if(e.message==='old'||e.message==='key')pubStat('雲端中繼無法使用：Apps Script 程式碼需要更新');else{rs.forEach(r=>relWait.set(r,1));await new Promise(r=>setTimeout(r,1500));}}relBusy=false;if(relWait.size)relFlush();}
 async function relPoll(){clearTimeout(relT);if(relOn())try{
     if(!relSince)relSince=await DB.get('relSince')||0;
@@ -1169,7 +1177,7 @@ async function relPoll(){clearTimeout(relT);if(relOn())try{
 const eventUrl=()=>{const g=gasId(S.settings.gas);return base()+`#/event?s=${S.settings.gasSalt}`+(g?`&g=${g}`:'');};
 function onDev(role,m,reply,ctx){
   if(!m||typeof m!=='object')return;
-  if(m.t==='hi'){reply(btnState());if(!ctx.first){ctx.first=1;if(role==='checkin')reply(rosterMsg());if(role==='stage'){reply({t:'view',v:curView()});if(pack.n)reply(packHead());}if(role==='redeem')reply(claimsMsg());if(UI.page==='links')render();}return;}
+  if(m.t==='hi'){reply(btnState());if(!ctx.first){ctx.first=1;if(role==='checkin')reply(rosterMsg());if(role==='stage'){reply({t:'view',v:curView(),tx:txOf(theme)});if(pack.n)reply(packHead());}if(role==='redeem')reply(claimsMsg());if(UI.page==='links')render();}return;}
   if(role==='button'&&m.t==='press')return fire('手機按鈕');
   if(role==='stage'&&m.t==='stage')return onStage(m.m,true);
   if(role==='stage'&&m.t==='part'){if(m.ver===pack.ver&&m.i>=0&&m.i<pack.n)reply({t:'part',ver:pack.ver,i:m.i,d:pack.s.slice(m.i*PART,(m.i+1)*PART)});return;}
@@ -1223,7 +1231,8 @@ const evSoon=()=>{if(!mqB)return;clearTimeout(evT);evT=setTimeout(evPush,900);};
 async function evMap(){await lkReady();const salt=S.settings.gasSalt;evTop=new Map(S.people.map(p=>[lk[salt+p.id+'|'+p.name][0],p]));evBy=winsBy();}
 async function evSend(h,p,force){const a=evAsk.get(h)||{},d=mineOf(p,evBy),j=JSON.stringify(d);if(!force&&a.j===j)return;a.j=j;evAsk.set(h,a);const k=ub64(lk[S.settings.gasSalt+p.id+'|'+p.name][1]);mqB&&mqB.pub(await mqTopic('ed|'+S.settings.gasSalt+'|'+h),'A'+await mqSeal(k,{at:Date.now(),d}));}
 async function evPush(){try{await evMap();for(const [h,a] of evAsk){if(Date.now()-a.at>600000){evAsk.delete(h);continue;}const p=evTop.get(h);if(p)await evSend(h,p);}}catch(e){console.warn(e);}}
-async function evQ(s){let o;try{o=await mqOpen(evK,s);}catch(e){return;}if(!o.i||mqSeen.has(o.i)||!/^[\w-]{20}$/.test(o.h||''))return;mqSeen.add(o.i);
+async function evInfo(){if(mqB&&evK)mqB.pub(await mqTopic('ei|'+S.settings.gasSalt),await mqSeal(evK,{at:Date.now(),tx:txOf(theme)}));}
+async function evQ(s){let o;try{o=await mqOpen(evK,s);}catch(e){return;}if(!o.i||mqSeen.has(o.i))return;if(o.info){mqSeen.add(o.i);return evInfo();}if(!/^[\w-]{20}$/.test(o.h||''))return;mqSeen.add(o.i);
   const p=evTop.get(o.h);if(p){evAsk.set(o.h,{...evAsk.get(o.h),at:Date.now()});return evSend(o.h,p,true);}
   const need=S.people.some(p=>!lk||!lk[S.settings.gasSalt+p.id+'|'+p.name])||evTop.size!==S.people.length;mqB&&mqB.pub(await mqTopic('ed|'+S.settings.gasSalt+'|'+o.h),'N'+await mqSeal(evK,{at:Date.now(),wait:need?1:0}));}
 function netDown(){const p=peer;peer=null;conns.clear();remoteStage=0;netMsg='';try{p&&p.destroy();}catch(e){}}
@@ -1312,7 +1321,7 @@ const ACT={
   async thOut(){const t=structuredClone(theme),v=t.img.video;delete t.img.video;download(new Blob(['window.LD_THEME='+JSON.stringify(t)+';'],{type:'text/javascript'}),'theme.js');setTimeout(()=>download(new Blob(['window.LD_VIDEO='+JSON.stringify(v||'')+';'],{type:'text/javascript'}),'theme-video.js'),600);toast('已下載 theme.js 和 theme-video.js，放到 GitHub 覆蓋同名檔案');},
   specX(){download(makeXlsx('設計規格',[['素材','用途','尺寸 px','格式','檔案上限 MB','留白區（系統放文字）','設計區','提醒'],...SLOTS.map(([k,n,u])=>{const s=SPEC[k],f=a=>a.map(b=>`${b[4]}：${b[2]}×${b[3]}，左上角 (${b[0]}, ${b[1]})`).join('；');return [n,u,`${s.w}×${s.h}`,s.fmt,s.mb,f(s.safe)||'無',f(s.keep)||'無',s.tip];}),...SNDS.map(([k,n,w,l])=>[n,w,'',`MP3 或 M4A，${l}`,8,'','',''])],[20,30,14,26,12,50,50,60]),'春酒抽獎_設計規格表.xlsx');},
   specI(d){specImg(d.f).toBlob(b=>download(b,`版位_${slotLabel(d.f)}_${SPEC[d.f].w}x${SPEC[d.f].h}.png`));},
-  async slotDel(d){await saveTheme({img:{[d.f]:''}});render();},async thReset(){if(await ask('還原內建佈景','<p>會移除這台電腦上傳的圖片、文字和顏色，改回 GitHub 上的佈景。音效不受影響。</p>','還原',{danger:true})){await DB.del('theme');theme=await loadTheme(true);bcS.postMessage({t:'theme'});sendTheme();render();}},
+  async slotDel(d){await saveTheme({img:{[d.f]:''}});render();},async thReset(){if(await ask('還原內建佈景','<p>會移除這台電腦上傳的圖片、文字和顏色，改回 GitHub 上的佈景。音效不受影響。</p>','還原',{danger:true})){await DB.del('theme');theme=await loadTheme(true);themeOut();render();}},
   async sPlay(d){const a=ACT.snd||(ACT.snd=Sound());await a.resume();await a.load(sounds);a.set(S.settings.vol/100,true);ACT.sp&&ACT.sp.stop(.1);ACT.sp=a.one(d.f);if(!ACT.sp)toast('還沒有待機音樂，請匯入音效包或上傳');else setTimeout(()=>ACT.sp&&ACT.sp.stop(1),d.f==='idle'?12000:9000);},
   async sDel(d){delete sounds[d.f];await saveSounds();render();},
   async openS(){let f='popup,width=1280,height=720';try{if(window.getScreenDetails){const sd=await getScreenDetails(),o=sd.screens.find(s=>s!==sd.currentScreen);if(o)f=`popup,left=${o.availLeft},top=${o.availTop},width=${o.availWidth},height=${o.availHeight}`;}}catch(e){}window.open(base()+'#/stage','ld_stage',f);},
@@ -1427,7 +1436,7 @@ async function adminPage(){
   await save('settings');navigator.storage?.persist?.().catch(()=>{});
   const sid=sessionStorage.getItem('ld-me');me=S.users.find(u=>u.id===sid)||await authUI();sessionStorage.setItem('ld-me',me.id);log('登入');
   theme=await loadTheme(true);readVid();if(!can(UI.page))UI.page='people';
-  document.body.className='app';document.body.innerHTML=`<aside id="side"><div class="sh">${window.LD_LOGO?`<img src="${window.LD_LOGO}" alt="星醫美學集團">`:''}<div><b>春酒抽獎系統</b><small>${esc(theme.ev.title)}</small></div></div><nav id="nav"></nav><div id="nt" role="alert" hidden></div><div class="sf"><span id="who"></span><button data-a="logout">登出</button><button data-a="vers" title="版本紀錄">${VERSION}</button></div></aside><main><header id="top"><button class="btn icon" id="mb" data-a="menu" aria-label="選單">${ic('menu')}</button><b id="crumb"></b><button class="btn icon" data-a="help" aria-label="功能說明" title="功能說明">${ic('info')}</button><div id="tbS"></div><button class="btn" id="undoB" data-a="undo">${ic('undo-2')}復原</button><button class="btn btn-p" data-a="quick" title="快速鍵 Ctrl+K">${ic('zap')}現場快速處理</button></header><div id="page"></div></main><div id="mask" data-a="closeD" hidden></div><aside id="drawer" hidden><div class="dh"><b id="dT"></b><button class="btn icon" data-a="closeD" aria-label="關閉">${ic('x')}</button></div><div id="dB"></div></aside><dialog id="modal"></dialog><div id="toast" role="status" hidden></div>`;
+  document.body.className='app';document.body.innerHTML=`<aside id="side"><div class="sh">${window.LD_LOGO?`<img src="${window.LD_LOGO}" alt="星醫美學集團">`:''}<div><b>春酒抽獎系統</b><small id="evt">${esc(theme.ev.title)}</small></div></div><nav id="nav"></nav><div id="nt" role="alert" hidden></div><div class="sf"><span id="who"></span><button data-a="logout">登出</button><button data-a="vers" title="版本紀錄">${VERSION}</button></div></aside><main><header id="top"><button class="btn icon" id="mb" data-a="menu" aria-label="選單">${ic('menu')}</button><b id="crumb"></b><button class="btn icon" data-a="help" aria-label="功能說明" title="功能說明">${ic('info')}</button><div id="tbS"></div><button class="btn" id="undoB" data-a="undo">${ic('undo-2')}復原</button><button class="btn btn-p" data-a="quick" title="快速鍵 Ctrl+K">${ic('zap')}現場快速處理</button></header><div id="page"></div></main><div id="mask" data-a="closeD" hidden></div><aside id="drawer" hidden><div class="dh"><b id="dT"></b><button class="btn icon" data-a="closeD" aria-label="關閉">${ic('x')}</button></div><div id="dB"></div></aside><dialog id="modal"></dialog><div id="toast" role="status" hidden></div>`;
   bcS=new BroadcastChannel('ld-stage');bcS.onmessage=e=>onStage(e.data);bcL=new BroadcastChannel('ld-local');bcL.onmessage=e=>{const x=e.data;if(!x.from)return;let p=localPeers.get(x.from);if(!p)localPeers.set(x.from,p={role:x.role,ctx:{}});p.at=Date.now();onDev(x.role,x.m,m=>bcL.postMessage({to:x.from,m}),p.ctx);};
   document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=ACT[b.dataset.a];if(ADM_ONLY.has(b.dataset.a)&&!adm()){toast('只有管理員可以操作');return;}if(typeof f==='function')f(b.dataset,b,e);});
   document.addEventListener('change',e=>{const t=e.target,f=CH[t.dataset?.c];if(f)f(t.dataset,t);});
