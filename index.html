@@ -124,7 +124,7 @@ dialog#modal{border:0;border-radius:10px;padding:20px;width:min(460px,92vw);box-
 <script>
 'use strict';
 /* ========== 共用工具 ========== */
-const VERSION='v0.3.0';
+const VERSION='v0.4.0';
 const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=(n=10)=>{const a='abcdefghjkmnpqrstuvwxyz23456789',b=crypto.getRandomValues(new Uint8Array(n));return [...b].map(x=>a[x%a.length]).join('');};
@@ -252,20 +252,23 @@ function zip(files){
   e.setUint32(0,0x06054b50,true);e.setUint16(8,n,true);e.setUint16(10,n,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
   return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-function makeXlsx(sheet,rows,widths){
+function makeXlsx(name,rows,widths){return makeBook([{name,rows,widths}]);}
+/* 多工作表：[{name,rows,widths}]，第一列為標題，自動加篩選與凍結 */
+function makeBook(sheets){
   const L=i=>{let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-1-m)/26;}return s;};
   const x=s=>esc(s).replace(/&#39;/g,'&apos;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
-  const body=rows.map((r,i)=>`<row r="${i+1}">`+r.map((c,j)=>c==null||c===''?'':typeof c==='number'?`<c r="${L(j)}${i+1}"><v>${c}</v></c>`:`<c r="${L(j)}${i+1}" t="inlineStr"${i?'':' s="1"'}><is><t xml:space="preserve">${x(c)}</t></is></c>`).join('')+'</row>').join('');
-  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',P='http://schemas.openxmlformats.org/package/2006/relationships';
-  return zip({
-   '[Content_Types].xml':H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',M='http://schemas.openxmlformats.org/spreadsheetml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',P='http://schemas.openxmlformats.org/package/2006/relationships',T='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  const f={
+   '[Content_Types].xml':H+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${T}worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${T}styles+xml"/></Types>`,
    '_rels/.rels':H+`<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-   'xl/workbook.xml':H+`<workbook xmlns="${M}" xmlns:r="${R}"><sheets><sheet name="${x(sheet)}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-   'xl/_rels/workbook.xml.rels':H+`<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`,
-   'xl/styles.xml':H+`<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Microsoft JhengHei"/></font><font><b/><sz val="11"/><color rgb="FF604C3F"/><name val="Microsoft JhengHei"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEE6E1"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs></styleSheet>`,
-   'xl/worksheets/sheet1.xml':H+`<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${rows[0].map((_,i)=>`<col min="${i+1}" max="${i+1}" width="${(widths&&widths[i])||14}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData></worksheet>`
-  });
+   'xl/workbook.xml':H+`<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${sheets.map((s,i)=>`<sheet name="${x(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`,
+   'xl/_rels/workbook.xml.rels':H+`<Relationships xmlns="${P}">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`,
+   'xl/styles.xml':H+`<styleSheet xmlns="${M}"><fonts count="2"><font><sz val="11"/><name val="Microsoft JhengHei"/></font><font><b/><sz val="11"/><color rgb="FF604C3F"/><name val="Microsoft JhengHei"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEE6E1"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`};
+  sheets.forEach(({rows,widths},n)=>{const body=rows.map((r,i)=>`<row r="${i+1}">`+r.map((c,j)=>c==null||c===''?'':typeof c==='number'?`<c r="${L(j)}${i+1}"><v>${c}</v></c>`:`<c r="${L(j)}${i+1}" t="inlineStr"${i?'':' s="1"'}><is><t xml:space="preserve">${x(c)}</t></is></c>`).join('')+'</row>').join('');
+    f[`xl/worksheets/sheet${n+1}.xml`]=H+`<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"${n?'':' tabSelected="1"'}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${rows[0].map((_,i)=>`<col min="${i+1}" max="${i+1}" width="${(widths&&widths[i])||14}" customWidth="1"/>`).join('')}</cols><sheetData>${body}</sheetData><autoFilter ref="A1:${L(rows[0].length-1)}${Math.max(rows.length,1)}"/></worksheet>`;});
+  return zip(f);
 }
+const fullT=t=>{if(!t)return '';const d=new Date(t),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}/${p(d.getMonth()+1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);}
 
 /* ========== 匯入：欄位白名單（個資防線） ========== */
@@ -623,7 +626,7 @@ async function redeemPage(q){
     if(m.t==='ack'){queue=queue.filter(x=>x.q!==m.q);keep();bar();}if(m.t==='claims'){list=m.list;for(const x of queue){const w=list.find(y=>y[0]===x.w);if(w)w[7]=x.on?1:0;}keep();draw();}});
   scanner(I,enter);I.oninput=()=>{who='';R.innerHTML='';draw();};
   document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.f){filt=b.dataset.f;who='';I.value='';R.innerHTML='';draw();}
-    if(b.dataset.w){const w=list.find(x=>x[0]===b.dataset.w),on=b.dataset.on==='1';w[7]=on?1:0;queue=queue.filter(x=>x.w!==w[0]);const m={t:'claim',w:w[0],on,q:uid(8)};queue.push(m);keep();if(link.ok)link.send(m);if(who)card();draw();}I.focus();});
+    if(b.dataset.w){const w=list.find(x=>x[0]===b.dataset.w),on=b.dataset.on==='1';w[7]=on?1:0;queue=queue.filter(x=>x.w!==w[0]);const m={t:'claim',w:w[0],on,at:Date.now(),q:uid(8)};queue.push(m);keep();if(link.ok)link.send(m);if(who)card();draw();}I.focus();});
   draw();I.focus();
 }
 async function buttonPage(q){
@@ -723,7 +726,7 @@ const tag=(t,c)=>`<span class="tag ${c}">${esc(t)}</span>`;
 const sw=(c,on,label,d='')=>`<label class="sw"><input type="checkbox" data-c="${c}" ${d} ${on?'checked':''}><i></i><span>${label}</span></label>`;
 
 const NAV=[['draw','抽獎控制台','monitor-play'],['people','人員與報到','users'],['prizes','獎品設定','gift'],['wins','得獎紀錄','trophy'],['theme','佈景與音效','image'],['links','大螢幕與連線','cast'],['settings','活動設定','settings'],['accounts','帳號管理','user-cog']];
-const VERS=[['v0.3.0','2026-12-30',['得獎名單和獎品一覽有多頁時自動換頁，可調秒數、暫停','開獎時間改由主控台計時，修正有時會等到 25 秒','抽獎時顯示滾動名單、進度條和人數；可選 3 秒或 5 秒快速公布','不同網路也能連：先直連，連不上自動走加密的雲端中繼','彩排後一鍵重置，可先存好預備狀態，重置後也能反悔一次']],['v0.2.0','2026-12-30',['另一台電腦的大螢幕：修正連線太早中斷、先傳畫面再傳圖片，連不上時會說明原因','同仁手機登入：看自己的桌次、報到狀態和獎品，出示 QR Code 兌獎','新增兌獎台：掃 QR Code 確認領取，斷線會先暫存','新增得獎結果即時發布（Google Apps Script，內容加密）']],['v0.1.0','2026-12-30',['首版：抽獎控制台、人員與報到、獎品設定、得獎紀錄、佈景與音效、大螢幕、報到台、手機按鈕、手機活動頁','抽法三種：整批一次公布、逐位陸續揭曉、一位一位按','同名商品合併顯示為「商品 × 數量」','匯入 Excel 時只收白名單欄位，電話、證件號碼、餐飲、人事資料不讀入系統','每次異動立即存檔，可復原；支援離線開啟與自動備份檔']]];
+const VERS=[['v0.4.0','2026-12-30',['匯出得獎名單改為 5 個工作表：得獎總表、未領取、已領取、領獎與作廢紀錄、獎品統計','領獎與取消領獎都記錄時間和登記者，得獎紀錄頁可看領獎時間']],['v0.3.0','2026-12-30',['得獎名單和獎品一覽有多頁時自動換頁，可調秒數、暫停','開獎時間改由主控台計時，修正有時會等到 25 秒','抽獎時顯示滾動名單、進度條和人數；可選 3 秒或 5 秒快速公布','不同網路也能連：先直連，連不上自動走加密的雲端中繼','彩排後一鍵重置，可先存好預備狀態，重置後也能反悔一次']],['v0.2.0','2026-12-30',['另一台電腦的大螢幕：修正連線太早中斷、先傳畫面再傳圖片，連不上時會說明原因','同仁手機登入：看自己的桌次、報到狀態和獎品，出示 QR Code 兌獎','新增兌獎台：掃 QR Code 確認領取，斷線會先暫存','新增得獎結果即時發布（Google Apps Script，內容加密）']],['v0.1.0','2026-12-30',['首版：抽獎控制台、人員與報到、獎品設定、得獎紀錄、佈景與音效、大螢幕、報到台、手機按鈕、手機活動頁','抽法三種：整批一次公布、逐位陸續揭曉、一位一位按','同名商品合併顯示為「商品 × 數量」','匯入 Excel 時只收白名單欄位，電話、證件號碼、餐飲、人事資料不讀入系統','每次異動立即存檔，可復原；支援離線開啟與自動備份檔']]];
 const HELP={draw:'1. 左邊選獎品和抽法。2. 按「送上大螢幕」預告獎品。3. 按「開放按鈕」後，投影筆或手機按鈕才會有反應；你也可以自己按「開始」。4. 得獎者不在場時，在右邊按「作廢並補抽」。',people:'格子點一下就能改。「移出」只是這次不抽，隨時可以恢復；「刪除」會把資料拿掉。',prizes:'格子點一下就能改，數量不能低於已抽出的份數。每項獎品可以另外設定資格條件。',wins:'領獎時勾選已領獎。作廢後名額會自動回到獎品，可以馬上補抽。',theme:'每個圖片欄位都寫了給設計部的規格，也可以下載版位示意圖。上傳後存在這台電腦，重新整理不會不見。',links:'大螢幕建議接在這台電腦上，用延伸螢幕。報到台和手機按鈕掃 QR Code 或開連結就能連上。',settings:'三種獎的預設資格、抽獎節奏，以及活動結束後的資料清理。',accounts:'操作員不能改佈景、設定和帳號；報到員只能處理人員與報到。'};
 
 function topbar(){
@@ -829,7 +832,7 @@ function fire(src){
 /* 先算出結果並存檔，成功後才公布 */
 async function commit(T,drawId){
   const use=L.mode==='one'?[{prizeId:T[0].prizeId,n:1}]:T,{res,short}=drawWinners(S,use);
-  for(const r of res){S.wins.push({wid:uid(10),drawId,prizeId:r.prize.id,prize:r.prize.name,type:r.prize.type,code:r.code,pid:r.person.id,name:r.person.name,table:r.person.table||'',ts:Date.now(),status:'valid',claimed:false,test:S.settings.test,pool:r.pool,src:L.src});const t=L.targets.find(t=>t.prizeId===r.prize.id);if(t)t.n--;}
+  for(const r of res){S.wins.push({wid:uid(10),drawId,prizeId:r.prize.id,prize:r.prize.name,type:r.prize.type,code:r.code,pid:r.person.id,name:r.person.name,table:r.person.table||'',dept:r.person.dept||'',ts:Date.now(),status:'valid',claimed:false,test:S.settings.test,pool:r.pool,src:L.src});const t=L.targets.find(t=>t.prizeId===r.prize.id);if(t)t.n--;}
   if(L.mode!=='one')L.targets=L.targets.map(t=>({...t,n:0}));
   undo.length=0;L.drawId=drawId;log('抽出得獎者',res.map(r=>`${r.prize.name}→${r.person.id}`).join('；').slice(0,1500));await save('wins','live');
   if(short.length)toast(`符合資格的人不夠，還有 ${short.reduce((a,x)=>a+x.n,0)} 份沒抽出`,false,8000);
@@ -840,7 +843,7 @@ function endSeries(){if(L.phase!=='series')return;pubSoon();claimSoon();clearTim
 function onKey(key,src){if(!S.settings.keys.includes(key))return false;if(!L.armed){const n=!busy()&&['reveal','board'].includes(L.screen)?pageCount(curView(),theme):1;if(n<2)return false;ACT.pg({n:['PageUp','ArrowLeft','ArrowUp'].includes(key)?-1:1});return true;}fire(src);return true;}
 async function voidWin(w,redo){
   const r=await ask(redo?'作廢並補抽':'作廢得獎',`<p><b>${esc(w.name)}</b>（${esc(w.pid)}）的「${esc(w.prize)}」會作廢，名額回到獎品。</p><label class="ck"><input type="checkbox" id="barC" checked> 這位同仁之後不再參加抽獎（例如不在場）</label>`,redo?'作廢，準備補抽':'作廢',{danger:true});if(!r)return;
-  const bar=$('#barC')?$('#barC').checked:true;w.status='void';w.bar=bar;w.voidAt=Date.now();undo.length=0;log('作廢得獎',`${w.pid} ${w.prize}${bar?'，不再參加':''}`);await save('wins');
+  const bar=$('#barC')?$('#barC').checked:true;w.status='void';w.bar=bar;w.voidAt=Date.now();w.voidBy=me.id;undo.length=0;log('作廢得獎',`${w.pid} ${w.prize}${bar?'，不再參加':''}`);await save('wins');
   if(redo){prep([{prizeId:w.prizeId,n:1}],'one');toast('已準備補抽 1 份，按「開始」即可');}else pushStage();render();
 }
 
@@ -888,10 +891,26 @@ PG.prizes=()=>{
 const prizeForm=t=>`<form data-s="gNew" class="form"><label class="fl">品名<input class="f" name="name" required autofocus></label><fieldset><legend>類型</legend>${TYPES.map(x=>`<label class="ck"><input type="radio" name="type" value="${x}" ${x===t?'checked':''}> ${x}</label>`).join('')}</fieldset><label class="fl">數量<input class="f" name="qty" type="number" min="1" value="1" required></label><label class="fl">獎品編號（選填）<input class="f" name="code" placeholder="例如 251 或 251-255"></label><label class="fl">輪次（選填）<input class="f" name="round" type="number" min="1"></label><div class="mf"><button class="btn" name="go" value="0">新增</button><button class="btn btn-p" name="go" value="1">新增並送上大螢幕</button></div></form>`;
 
 /* ---------- 得獎紀錄 ---------- */
+/* 領獎登記：時間、登記者和每次異動都留下 */
+function setClaim(w,on,by,at=Date.now()){w.claimed=on;w.claimedAt=on?at:null;w.claimedBy=on?by:'';(w.hist=w.hist||[]).push({t:at,on,by});}
+function winBook(){
+  const dep=new Map(S.people.map(p=>[p.id,p.dept||''])),ok=S.wins.filter(w=>w.status==='valid'),D=w=>w.dept||dep.get(w.pid)||'';
+  const H=['序號','分類','獎品名稱','獎品編號','員編','姓名','部門','桌次','抽出時間','領獎狀態','領獎時間','領獎登記'],row=(w,i)=>[i+1,w.type,w.prize,w.code,w.pid,w.name,D(w),w.table,fullT(w.ts),w.claimed?'已領取':'未領取',w.claimed?(fullT(w.claimedAt)||'未記錄'):'',w.claimedBy||''];
+  const W=[8,10,34,12,12,14,20,8,21,12,21,14],TEST=S.settings.test;
+  const ev=[];for(const w of S.wins){for(const h of w.hist||[])ev.push([h.t,h.on?'領取':'取消領取',w,h.by,'']);if(w.status==='void')ev.push([w.voidAt||w.ts,'作廢',w,w.voidBy||'',w.bar?'之後不再參加抽獎':'放回抽獎池']);}
+  ev.sort((a,b)=>a[0]-b[0]);
+  const st=S.prizes.map(p=>{const v=ok.filter(w=>w.prizeId===p.id),c=v.filter(w=>w.claimed).length;return [p.type,p.name,p.code||'',p.qty,v.length,p.qty-v.length,c,v.length-c];}),sum=[3,4,5,6,7].map(i=>st.reduce((a,r)=>a+r[i],0));
+  return {ok,book:[
+    {name:TEST?'得獎總表（彩排）':'得獎總表',rows:[H,...ok.map(row)],widths:W},
+    {name:'未領取',rows:[H,...ok.filter(w=>!w.claimed).map(row)],widths:W},
+    {name:'已領取',rows:[H,...ok.filter(w=>w.claimed).sort((a,b)=>(a.claimedAt||0)-(b.claimedAt||0)).map(row)],widths:W},
+    {name:'領獎與作廢紀錄',rows:[['時間','動作','分類','獎品名稱','獎品編號','員編','姓名','登記者','說明'],...ev.map(([t,a,w,by,n])=>[fullT(t),a,w.type,w.prize,w.code,w.pid,w.name,by,n])],widths:[21,12,10,34,12,12,14,14,20]},
+    {name:'獎品統計',rows:[['分類','獎品名稱','獎品編號','總數','已抽出','未抽出','已領取','未領取'],...st,['合計','','',...sum]],widths:[10,34,12,8,10,10,10,10]}]};
+}
 PG.wins=()=>{
-  const q=UI.wq.trim().toUpperCase(),F={valid:['有效',w=>w.status==='valid'],un:['未領獎',w=>w.status==='valid'&&!w.claimed],void:['已作廢',w=>w.status==='void']},ls=S.wins.filter(w=>F[UI.wf][1](w)&&(!q||(w.pid+' '+w.name+' '+w.prize+' '+w.code).toUpperCase().includes(q))).slice().reverse();
+  const q=UI.wq.trim().toUpperCase(),F={valid:['有效',w=>w.status==='valid'],un:['未領獎',w=>w.status==='valid'&&!w.claimed],got:['已領獎',w=>w.status==='valid'&&w.claimed],void:['已作廢',w=>w.status==='void']},ls=S.wins.filter(w=>F[UI.wf][1](w)&&(!q||(w.pid+' '+w.name+' '+w.prize+' '+w.code).toUpperCase().includes(q))).slice().reverse();
   return `<div class="bar"><div class="pillrow">${Object.entries(F).map(([k,v])=>`<button class="pill ${UI.wf===k?'on':''}" data-a="wf" data-f="${k}">${v[0]} ${S.wins.filter(v[1]).length}</button>`).join('')}</div><div class="pillrow">${btn('expW','匯出 Excel',{c:'btn-p',i:'download',dis:!S.wins.length})}${btn('openR','開啟兌獎台')}${btn('expLook','產生手機查詢檔',{dis:!validWins(S).length})}</div></div>
-  <div class="card"><div class="optrow"><input class="f grow" data-c2="wq" data-k="wq" value="${esc(UI.wq)}" placeholder="搜尋得獎者、獎品或編號"></div><div class="tw"><table class="tbl"><thead><tr><th>領獎</th><th>得獎者</th><th>員編</th><th>桌次</th><th>類型</th><th>獎品</th><th>編號</th><th>抽出時間</th><th></th></tr></thead><tbody>${ls.slice(0,400).map(w=>`<tr class="${w.status==='void'?'dim':''}"><td><input type="checkbox" data-c="claim" data-id="${w.wid}" ${w.claimed?'checked':''} ${w.status==='void'?'disabled':''} aria-label="已領獎"></td><td><b>${esc(w.name)}</b> ${w.test?tag('彩排','t-err'):''}</td><td>${esc(w.pid)}</td><td>${esc(w.table)}</td><td>${w.type}</td><td>${esc(w.prize)}</td><td>${esc(w.code)}</td><td>${fmtT(w.ts)}</td><td>${w.status==='void'?tag(w.bar?'已作廢，不再參加':'已作廢','t-err'):btn('voidW','作廢',{d:`data-id="${w.wid}"`})+btn('redraw','作廢並補抽',{d:`data-id="${w.wid}"`})}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">沒有紀錄</td></tr>'}</tbody></table></div></div>`;
+  <div class="card"><div class="optrow"><input class="f grow" data-c2="wq" data-k="wq" value="${esc(UI.wq)}" placeholder="搜尋得獎者、獎品或編號"></div><div class="tw"><table class="tbl"><thead><tr><th>領獎</th><th>得獎者</th><th>員編</th><th>桌次</th><th>類型</th><th>獎品</th><th>編號</th><th>抽出時間</th><th>領獎時間</th><th></th></tr></thead><tbody>${ls.slice(0,400).map(w=>`<tr class="${w.status==='void'?'dim':''}"><td><input type="checkbox" data-c="claim" data-id="${w.wid}" ${w.claimed?'checked':''} ${w.status==='void'?'disabled':''} aria-label="已領獎"></td><td><b>${esc(w.name)}</b> ${w.test?tag('彩排','t-err'):''}</td><td>${esc(w.pid)}</td><td>${esc(w.table)}</td><td>${w.type}</td><td>${esc(w.prize)}</td><td>${esc(w.code)}</td><td>${fmtT(w.ts)}</td><td>${w.claimed?(w.claimedAt?`${fmtT(w.claimedAt)}<br><small>${esc(w.claimedBy||'')}</small>`:'未記錄時間'):''}</td><td>${w.status==='void'?tag(w.bar?'已作廢，不再參加':'已作廢','t-err'):btn('voidW','作廢',{d:`data-id="${w.wid}"`})+btn('redraw','作廢並補抽',{d:`data-id="${w.wid}"`})}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">沒有紀錄</td></tr>'}</tbody></table></div></div>`;
 };
 
 /* ---------- 佈景與音效 ---------- */
@@ -1060,7 +1079,7 @@ function onDev(role,m,reply,ctx){
   if(role==='button'&&m.t==='press')return fire('手機按鈕');
   if(role==='stage'&&m.t==='stage')return onStage(m.m,true);
   if(role==='stage'&&m.t==='part'){if(m.ver===pack.ver&&m.i>=0&&m.i<pack.n)reply({t:'part',ver:pack.ver,i:m.i,d:pack.s.slice(m.i*PART,(m.i+1)*PART)});return;}
-  if(role==='redeem'){if(m.t==='claim'){const w=S.wins.find(x=>x.wid===m.w);if(w&&w.status==='valid'&&w.claimed!==!!m.on){w.claimed=!!m.on;w.claimedAt=m.on?Date.now():null;undo.length=0;log(m.on?'領獎':'取消領獎',`${w.pid} ${w.prize}（兌獎台）`);save('wins').then(()=>reply({t:'ack',q:m.q}));lazy();}else reply({t:'ack',q:m.q});}return;}
+  if(role==='redeem'){if(m.t==='claim'){const w=S.wins.find(x=>x.wid===m.w);if(w&&w.status==='valid'&&w.claimed!==!!m.on){setClaim(w,!!m.on,'兌獎台',Math.min(+m.at||Date.now(),Date.now()));undo.length=0;log(m.on?'領獎':'取消領獎',`${w.pid} ${w.prize}（兌獎台）`);save('wins').then(()=>reply({t:'ack',q:m.q}));lazy();}else reply({t:'ack',q:m.q});}return;}
   if(role!=='checkin')return;
   if(m.t==='in'){const p=pById(String(m.id));if(p){const on=!!m.on;if(!!p.checked!==on){p.checked=on?Math.min(+m.at||Date.now(),Date.now()):null;log(on?'報到':'取消報到',p.id+'（報到台）');save('people').then(()=>reply({t:'ack',q:m.q}));rosterSoon();lazy();pushStage();return;}}reply({t:'ack',q:m.q});}
   if(m.t==='add'){const name=normName(m.name).slice(0,30);const dup=S.people.find(p=>p.q===m.q);if(name&&!dup&&!hasPII(name)){const id=newTmp();S.people.push({id,name,dept:normName(m.dept).slice(0,30),table:normName(m.table).slice(0,10),e:{'小獎':false,'大獎':false,'加碼獎':false},tmp:1,checked:Date.now(),ov:null,q:m.q});log('報到台新增人員',id+' '+name);toast(`報到台新增了 ${name}，目前不可抽。請到人員頁確認資格`,false,9000);rosterSoon();lazy();save('people').then(()=>reply({t:'ack',q:m.q}));}else reply({t:'ack',q:m.q});}
@@ -1163,7 +1182,7 @@ const ACT={
   gq(d){const p=S.prizes.find(x=>x.id===d.id),n=p.qty+ +d.n,m=Math.max(1,drawnOf(S,p.id));if(n<m){toast(`已經抽出 ${m} 份，不能再減`);return;}change(`${p.name} 改為 ${n} 份`,['prizes'],()=>{p.qty=n;});after();},
   async gDel(d){const p=S.prizes.find(x=>x.id===d.id),n=drawnOf(S,p.id);if(n){await ask('不能刪除',`<p>「${esc(p.name)}」已經抽出 ${n} 份。請先到得獎紀錄作廢，或把數量改成 ${n} 份，剩餘就會是 0。</p>`,'知道了');return;}change(`刪除 ${p.name}`,['prizes'],()=>{S.prizes=S.prizes.filter(x=>x!==p);});L.targets=L.targets.filter(t=>t.prizeId!==p.id);after();},
   wf(d){UI.wf=d.f;render();},
-  expW(){const r=[['分類','獎品名稱','獎品編號','員編','姓名','桌次','是否領獎','狀態','抽出時間','抽獎時池子人數'],...S.wins.map(w=>[w.type,w.prize,w.code,w.pid,w.name,w.table,w.claimed?'是':'否',(w.test?'彩排 ':'')+(w.status==='valid'?'有效':'作廢'),new Date(w.ts).toLocaleString('zh-TW',{hour12:false}),w.pool])];download(makeXlsx('得獎名單',r,[10,34,10,12,14,8,10,12,22,16]),`得獎名單_${new Date().toISOString().slice(0,10)}.xlsx`);log('匯出得獎名單',S.wins.length+' 筆');},
+  expW(){const {ok,book}=winBook(),n=ok.filter(w=>w.claimed).length;download(makeBook(book),`得獎名單_${fullT(Date.now()).slice(0,16).replace(/[/:]/g,'').replace(' ','_')}.xlsx`);log('匯出得獎名單',`${ok.length} 筆`);toast(`已匯出：得獎 ${ok.length} 份，已領取 ${n} 份，未領取 ${ok.length-n} 份`,false,7000);},
   async expLook(){const closed=await ask('產生手機查詢檔','<p>會產生 <b>winners.js</b>。放到 GitHub 後，同仁在手機活動頁輸入員編和姓名就能查自己的獎品。</p><p>檔案已加密，看不到名單。但知道某人員編和姓名的人，查得到他的獎品。</p><label class="ck"><input type="checkbox" id="clz"> 活動已結束（沒中獎的人會看到結束訊息）</label>','產生');if(!closed)return;const fin=!!$('#clz')?.checked;toast('產生中，約需 1 分鐘',false,60000);const salt=crypto.getRandomValues(new Uint8Array(16)),iter=120000,by=new Map();validWins(S).filter(w=>!w.test&&w.name).forEach(w=>{const k=w.pid+'|'+w.name;by.set(k,[...(by.get(k)||[]),{type:w.type,prize:w.prize}]);});const items={};for(const [k,v] of by){const i=k.indexOf('|'),{h,k:key}=await lookKey(k.slice(0,i),k.slice(i+1),salt,iter);items[h]=await seal(key,groupItems(v).map(g=>({type:g.type,prize:g.prize,n:g.n})));}download(new Blob(['window.LD_WINNERS='+JSON.stringify({v:1,closed:fin,salt:b64(salt),iter,items})+';'],{type:'text/javascript'}),'winners.js');toast(`已產生，共 ${by.size} 位得獎者`);},
   async thOut(){const t=structuredClone(theme),v=t.img.video;delete t.img.video;download(new Blob(['window.LD_THEME='+JSON.stringify(t)+';'],{type:'text/javascript'}),'theme.js');setTimeout(()=>download(new Blob(['window.LD_VIDEO='+JSON.stringify(v||'')+';'],{type:'text/javascript'}),'theme-video.js'),600);toast('已下載 theme.js 和 theme-video.js，放到 GitHub 覆蓋同名檔案');},
   specX(){download(makeXlsx('設計規格',[['素材','用途','尺寸 px','格式','檔案上限 MB','留白區（系統放文字）','設計區','提醒'],...SLOTS.map(([k,n,u])=>{const s=SPEC[k],f=a=>a.map(b=>`${b[4]}：${b[2]}×${b[3]}，左上角 (${b[0]}, ${b[1]})`).join('；');return [n,u,`${s.w}×${s.h}`,s.fmt,s.mb,f(s.safe)||'無',f(s.keep)||'無',s.tip];}),...SNDS.map(([k,n,w,l])=>[n,w,'',`MP3 或 M4A，${l}`,8,'','',''])],[20,30,14,26,12,50,50,60]),'春酒抽獎_設計規格表.xlsx');},
@@ -1231,7 +1250,7 @@ const CH={
   pel(d,e){const p=pById(d.id);change(`${p.name} ${e.checked?'可抽':'不可抽'}${ELAB[d.t]}`,['people'],()=>{p.e[d.t]=e.checked;});lazy();},
   pe(d,e){const p=pById(d.id);if(!p)return;let v=d.f==='id'?normId(e.value):normName(e.value);if((d.f==='name'||d.f==='id')&&!v){toast('這一格不能空白');return lazy();}const pii=hasPII(v);if(pii){toast(`疑似${pii}，不能存入`);return lazy();}if(v===p[d.f])return;if(d.f==='id'){if(pById(v)){toast(`員編 ${v} 已經存在`);return lazy();}if(S.wins.some(w=>w.pid===p.id&&w.status==='valid')){const o=p.id;change(`修改 ${p.name} 的員編`,['people','wins'],()=>{S.wins.forEach(w=>{if(w.pid===o)w.pid=v;});p.id=v;p.tmp=0;});return lazy();}}change(`修改 ${p.name} 的${{name:'姓名',id:'員編',dept:'部門',table:'桌次'}[d.f]}`,['people'],()=>{p[d.f]=v;if(d.f==='id')p.tmp=0;});lazy();},
   ge(d,e){const p=S.prizes.find(x=>x.id===d.id);let v=e.value;if(d.f==='qty'){v=Math.floor(+v);const m=Math.max(1,drawnOf(S,p.id));if(!(v>=m)){toast(`數量不能少於 ${m}`);return lazy();}}else if(d.f==='round')v=Math.max(0,Math.floor(+v||0));else if(d.f!=='type')v=normName(v);if(d.f==='name'&&!v){toast('品名不能空白');return lazy();}change(`修改 ${p.name}`,['prizes'],()=>{p[d.f]=v;});lazy();},
-  claim(d,e){const w=S.wins.find(x=>x.wid===d.id);change(`${w.name||w.pid} ${e.checked?'已領獎':'取消領獎'}`,['wins'],()=>{w.claimed=e.checked;});lazy();},
+  claim(d,e){const w=S.wins.find(x=>x.wid===d.id);change(`${w.name||w.pid} ${e.checked?'已領獎':'取消領獎'}`,['wins'],()=>{setClaim(w,e.checked,me.id);});lazy();},
   rl(d,e){setRule(e.closest('[data-rule]').dataset.rule,r=>{r[d.f]=e.type==='checkbox'?e.checked:e.value.trim();});},rlw(d,e){const b=e.closest('[data-rule]'),v=$$('[data-c=rlw]:checked',b).map(x=>x.value);setRule(b.dataset.rule,r=>{r.exWon=v;});},
   set(d,e){const v=e.type==='checkbox'?e.checked:['vol','keepDays'].includes(d.f)?+e.value:e.value;S.settings[d.f]=v;save('settings');pushStage();lazy();},
   online(d,e){S.settings.online=e.checked;save('settings');e.checked?netUp():netDown();lazy();},
