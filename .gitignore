@@ -1,0 +1,6 @@
+# 避免誤傳個資與備份
+*.xlsx
+*.xls
+*.csv
+*.json
+*.ldpack
